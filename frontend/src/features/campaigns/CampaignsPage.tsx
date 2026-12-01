@@ -50,7 +50,7 @@ function Card({ c }: { c: Campaign }) {
           {c.groupName && <small className="muted">{c.groupName}</small>}
         </div>
       </div>
-      {c.description && <p className="muted">{c.description}</p>}
+      {c.description && <p className="muted campaign-desc">{c.description}</p>}
       <strong className="campaign-reward">
         Earn {inr(c.reward)} {expired ? <span className="badge rejected">Expired</span> : <span className="badge approved">Live</span>}
       </strong>

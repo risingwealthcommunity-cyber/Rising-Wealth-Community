@@ -479,6 +479,8 @@
 .security-grid .level { gap: 10px; }
 .campaign { display: grid; gap: 10px; align-content: start; }
 .campaign h3 { margin: 0; }
+/* the admin's description keeps its own line breaks (Enter = a new line) */
+.campaign-desc { white-space: pre-line; overflow-wrap: anywhere; }
 .campaign-reward { font: 900 1rem 'Unbounded', sans-serif; letter-spacing: -0.03em; }
 .campaign-video { border-radius: 14px; overflow: hidden; display: grid; text-decoration: none; }
 .campaign-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -824,3 +826,9 @@ label.narrow { max-width: 360px; }
 /* the level lists (Team Performance, Leadership): after a certain height they scroll inside the card, the heading row stays on top */
 .table-wrap:has(table.ladder) { max-height: 440px; overflow-y: auto; border-radius: 12px; }
 .table-wrap:has(table.ladder) thead th { position: sticky; top: 0; z-index: 1; background: #fff; box-shadow: 0 1px 0 var(--border); }
+
+/* User income management: three wide boxes, so large amounts (lakhs and crores) fit on one line */
+.levels.income-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.income-totals .level { padding: 18px 22px; }
+.income-totals .level strong { font-size: clamp(1.15rem, 2.3vw, 1.7rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) { .levels.income-totals { grid-template-columns: 1fr; } }

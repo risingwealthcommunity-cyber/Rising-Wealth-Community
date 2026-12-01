@@ -283,12 +283,6 @@ export default function DashboardPage() {
           You signed in with Google. <Link to="/set-password">Set a password</Link> to also log in with your email.
         </div>
       )}
-      {pkg === 'TRAINEE' && (
-        <div className="alert">
-          You are a Trainee: you earn from Demat referrals only. <Link to="/activation">Activate PRO or ELITE</Link> to unlock package
-          income, passive levels, bonuses and ranks.
-        </div>
-      )}
 
       <div className="dash-stats">
         {cards.map((c) => (
