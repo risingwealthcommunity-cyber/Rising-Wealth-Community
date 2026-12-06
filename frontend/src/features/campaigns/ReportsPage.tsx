@@ -198,14 +198,14 @@ export default function ReportsPage() {
                     </button>
                   )}
                   {(r.status === 'PENDING' || r.status === 'INCOMPLETE') && (
-                    <>
-                      <button className="btn ghost" type="button" onClick={() => edit(r)}>
-                        Edit
-                      </button>
-                      <button className="btn ghost danger" type="button" onClick={() => remove(r)}>
-                        Delete
-                      </button>
-                    </>
+                    <button className="btn ghost" type="button" onClick={() => edit(r)}>
+                      Edit
+                    </button>
+                  )}
+                  {r.status !== 'APPROVED' && (
+                    <button className="btn ghost danger" type="button" onClick={() => remove(r)}>
+                      Delete
+                    </button>
                   )}
                 </div>
               </div>

@@ -101,9 +101,9 @@ campaignRoutes.post('/reports', requireAuth, validateBody(createSchema), async (
   const r = await prisma.$transaction(async (tx) => {
     await lockPair(tx, campaign.id, body.mobile);
     const dup = await tx.campaignReport.findFirst({
-      where: { campaignId: campaign.id, mobile: body.mobile, status: { in: ['PENDING', 'APPROVED', 'INCOMPLETE'] } }
+      where: { campaignId: campaign.id, mobile: body.mobile }
     });
-    if (dup) throw new AppError('A report for this mobile number already exists for this campaign.', 409);
+    if (dup) throw new AppError('A report for this mobile number already exists for this campaign. If it was rejected or sent back, delete it from Submit Reports first.', 409);
     return tx.campaignReport.create({
       data: {
         userId: req.user!.id,
@@ -130,7 +130,7 @@ campaignRoutes.put('/reports/:id', requireAuth, validateBody(editSchema), async 
   const file = body.fileData || body.fileKey ? await proofFrom(req.user!.id, body, true) : null;
   const storedEdit = file ? await storeFile(file.data, file.mime, 'reports') : null;
   const dup = await prisma.campaignReport.findFirst({
-    where: { id: { not: id }, campaignId: existing.campaignId, mobile: body.mobile, status: { in: ['PENDING', 'APPROVED', 'INCOMPLETE'] } }
+    where: { id: { not: id }, campaignId: existing.campaignId, mobile: body.mobile }
   });
   if (dup) throw new AppError('A report for this mobile number already exists for this campaign.', 409);
 
@@ -150,8 +150,9 @@ campaignRoutes.put('/reports/:id', requireAuth, validateBody(editSchema), async 
 });
 
 campaignRoutes.delete('/reports/:id', requireAuth, async (req: Request, res: Response) => {
-  const done = await prisma.campaignReport.deleteMany({ where: { id: String(req.params.id), userId: req.user!.id, status: { in: ['PENDING', 'INCOMPLETE'] } } });
-  if (done.count !== 1) throw new AppError('Only a report that is still waiting can be deleted.', 409);
+  // a member can delete any of their reports except an approved one (that one paid out and stays as the record)
+  const done = await prisma.campaignReport.deleteMany({ where: { id: String(req.params.id), userId: req.user!.id, status: { not: 'APPROVED' } } });
+  if (done.count !== 1) throw new AppError('An approved report cannot be deleted.', 409);
   res.json({ success: true, message: 'Report deleted.' });
 });
 

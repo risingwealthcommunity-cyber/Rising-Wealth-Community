@@ -2563,6 +2563,39 @@ test('REPORT ACTIONS: reject, incomplete, missing and already-existing; incomple
   assert.equal(row.user.email, m.email);
 });
 
+test('REPORT DELETE AND DUPLICATES: any report except an approved one can be deleted, and one mobile number holds one report per campaign', async () => {
+  const m = await signup('RWCROOT', 'RIGHT', 'mny_rd_one');
+  const other = await signup('RWCROOT', 'RIGHT', 'mny_rd_two');
+  const mk = async (title: string) => (await admin.call('POST', '/api/admin/campaigns', { title, description: '', reward: 100, url: 'https://example.com/a', videoUrl: '', needsProof: true, isDemat: false, isActive: true })).json.data.id as string;
+  const [c1, c2] = [await mk('Dup test one'), await mk('Dup test two')];
+  const send = (who: typeof m, campaignId: string, mobile: string) => who.c.call('POST', '/api/campaigns/reports', { campaignId, holderName: 'Holder', mobile, fileName: 'p.png', fileData: REPORT_PNG });
+
+  const mark = (id: string, status: string) => admin.call('POST', `/api/admin/reports/${id}/mark`, { status });
+  const ids: Record<string, string> = {};
+  for (const [i, status] of ['REJECTED', 'MISSING', 'ALREADY_EXISTING', 'INCOMPLETE'].entries()) {
+    const mobile = `94000000${i}1`;
+    const r = await send(m, c1, mobile);
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal((await mark(r.json.data.id, status)).status, 200);
+    ids[status] = r.json.data.id;
+    // whatever its state, the report still holds the number: nobody can send it again for this campaign
+    assert.equal((await send(m, c1, mobile)).status, 409, `${status}: same member, same campaign`);
+    assert.equal((await send(other, c1, mobile)).status, 409, `${status}: another member, same campaign`);
+    assert.equal((await send(m, c2, mobile)).status, 201, `${status}: another campaign is a different report`);
+  }
+
+  // the member can delete every one of them (not someone else's), and then the number is free again
+  assert.equal((await other.c.call('DELETE', `/api/campaigns/reports/${ids.REJECTED}`)).status, 409, 'not yours');
+  for (const status of Object.keys(ids)) assert.equal((await m.c.call('DELETE', `/api/campaigns/reports/${ids[status]}`)).status, 200, `${status} can be deleted`);
+  assert.equal((await send(m, c1, '9400000001')).status, 201, 'after deleting, the number can be sent again');
+
+  // an approved report is the record of a payout: it stays
+  const ok = await send(m, c1, '9400000099');
+  assert.equal((await admin.call('POST', `/api/admin/reports/${ok.json.data.id}/approve`)).status, 200);
+  assert.equal((await m.c.call('DELETE', `/api/campaigns/reports/${ok.json.data.id}`)).status, 409, 'approved cannot be deleted');
+  assert.equal((await send(other, c1, '9400000099')).status, 409, 'and it keeps blocking duplicates');
+});
+
 test('CAMPAIGN LOGO: the admin uploads a logo for a campaign; it shows to members and goes away with the campaign', async () => {
   const camp = (await admin.call('POST', '/api/admin/campaigns', { title: 'Logo campaign', description: '', reward: 10, url: 'https://example.com/l', videoUrl: '', needsProof: false, isDemat: false, isActive: true })).json.data;
   assert.equal(camp.logoUrl, null);

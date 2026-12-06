@@ -827,8 +827,10 @@ label.narrow { max-width: 360px; }
 .table-wrap:has(table.ladder) { max-height: 440px; overflow-y: auto; border-radius: 12px; }
 .table-wrap:has(table.ladder) thead th { position: sticky; top: 0; z-index: 1; background: #fff; box-shadow: 0 1px 0 var(--border); }
 
-/* User income management: three wide boxes, so large amounts (lakhs and crores) fit on one line */
-.levels.income-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.income-totals .level { padding: 18px 22px; }
-.income-totals .level strong { font-size: clamp(1.15rem, 2.3vw, 1.7rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 900px) { .levels.income-totals { grid-template-columns: 1fr; } }
+/* Boxes that show money: wide enough for lakhs and crores, and a long amount wraps instead of spilling out of the box */
+.levels.big-values { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.big-values .level { padding: 18px 22px; min-width: 0; }
+.big-values .level strong { font-size: clamp(1.05rem, 1.7vw, 1.5rem); overflow-wrap: anywhere; }
+
+/* My Team: after 10 members the list scrolls inside its card */
+.direct-list.scroll { max-height: 620px; overflow-y: auto; padding-right: 6px; }

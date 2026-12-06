@@ -61,7 +61,7 @@ export default function AdminIncomePage() {
 
       {data && (
         <>
-          <div className="levels admin-overview">
+          <div className="levels admin-overview big-values">
             <div className="level">
               <small>Package sales</small>
               <strong>{inr(data.totals.sales)}</strong>
@@ -87,7 +87,7 @@ export default function AdminIncomePage() {
           <div className="card">
             <h2>Income credited, by type</h2>
             {Object.keys(data.totals.byType).length === 0 && <p className="muted">Nothing was credited in this period.</p>}
-            <div className="levels">
+            <div className="levels big-values">
               {Object.entries(data.totals.byType)
                 .sort((a, b) => b[1] - a[1])
                 .map(([t, amount]) => (

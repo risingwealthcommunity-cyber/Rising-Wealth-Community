@@ -139,7 +139,7 @@ export default function TeamPage() {
         </div>
         {team.directReferrals.length === 0 && <p className="muted">Share your link from the dashboard to build your team.</p>}
         {team.directReferrals.length > 0 && direct.length === 0 && <p className="muted">No one matches that name.</p>}
-        <div className="direct-list">
+        <div className={`direct-list${direct.length > 10 ? ' scroll' : ''}`}>
           {direct.map((r) => (
             <div className="direct-row" key={r.id}>
               <Avatar avatar={r.avatar} name={r.name} size={44} />

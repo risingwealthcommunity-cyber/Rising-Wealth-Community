@@ -363,7 +363,7 @@ export default function AdminMembersPage() {
     <>
       <h1>User income management</h1>
 
-      <div className="levels admin-overview income-totals">
+      <div className="levels admin-overview big-values">
         <div className="level">
           <small>Total income on platform</small>
           <strong>{data ? inr(data.totals.earned) : '...'}</strong>

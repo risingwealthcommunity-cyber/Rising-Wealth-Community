@@ -36,7 +36,7 @@ export default function AdminWithdrawalsPage() {
     <>
       <h1>Funds &amp; withdrawals</h1>
 
-      <div className="levels admin-overview">
+      <div className="levels admin-overview big-values">
         <div className="level">
           <small>Withdrawals waiting</small>
           <strong>{o ? o.waiting.withdrawals : '...'}</strong>
