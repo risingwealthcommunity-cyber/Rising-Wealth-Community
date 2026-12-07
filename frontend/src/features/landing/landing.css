@@ -109,7 +109,7 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .lp-cert-thumb:hover { transform: translateY(-3px); }
 .lp-cert-thumb img { display: block; max-width: min(340px, 80vw); max-height: 440px; width: auto; height: auto; }
 .lp-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.82); cursor: zoom-out; animation: lp-fade 0.2s ease both; overflow: auto; }
-.lp-lightbox img { margin: auto; width: min(900px, 100%); height: auto; border-radius: 8px; background: #fff; cursor: default; }
+.lp-lightbox img { margin: auto; width: min(900px, 100%); height: auto; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); object-fit: contain; border-radius: 8px; background: #fff; cursor: default; }
 .lp-lightbox-close { position: fixed; top: 18px; right: 22px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #111; font-size: 1.8rem; line-height: 1; cursor: pointer; }
 @keyframes lp-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lp-fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -214,7 +214,7 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .lp-reviews:not(.is-scrolling) .lp-reviews-track { width: auto; flex-wrap: wrap; justify-content: center; padding-right: 0; }
 .lp-review { flex: none; width: 220px; padding: 0; border: 1px solid var(--lp-line); border-radius: 20px; overflow: hidden; background: #0e0b05; cursor: zoom-in; text-align: center; transition: transform 0.2s; font: inherit; color: #fff; }
 .lp-review:hover { transform: translateY(-4px); }
-.lp-review img { display: block; width: 100%; height: 360px; object-fit: cover; object-position: top; background: #fff; }
+.lp-review img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; object-position: top; background: #fff; }
 .lp-review-meta { display: grid; justify-items: center; gap: 3px; padding: 12px 10px 14px; }
 .lp-review-meta b { font-size: 0.85rem; }
 .lp-review-meta small { color: #f0c850; font-size: 0.7rem; }
@@ -251,12 +251,11 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .lp-socials a { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 50%; color: #cfc8b8; transition: background 0.2s, color 0.2s; }
 .lp-socials a:hover { background: #f0c850; color: #1a1200; }
 @media (max-width: 860px) { .lp-footer-grid { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 560px) { .lp-footer-grid { grid-template-columns: 1fr; } .lp-review { width: 190px; } .lp-review img { height: 320px; } }
+@media (max-width: 560px) { .lp-footer-grid { grid-template-columns: 1fr; } .lp-review { width: 190px; } }
 /* phones: the member stories sit two side by side instead of one under the other */
 @media (max-width: 560px) {
   .lp-reviews:not(.is-scrolling) .lp-reviews-track { gap: 12px; padding: 6px 12px; justify-content: center; }
   .lp-reviews:not(.is-scrolling) .lp-review { width: calc(50% - 6px); min-width: 0; }
-  .lp-reviews:not(.is-scrolling) .lp-review img { height: 250px; }
   .lp-review-meta b { font-size: 0.78rem; }
 }
 

@@ -157,7 +157,7 @@ export default function BonusesPage({ view }: { view: 'team' | 'leadership' }) {
 
         {claimMsg && <div className="alert">{claimMsg}</div>}
         <div className="table-wrap">
-        <table className="ladder">
+        <table className="ladder ladder-swipe">
           <thead>
             <tr>
               <th>Rank</th>

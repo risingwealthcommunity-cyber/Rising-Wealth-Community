@@ -820,7 +820,7 @@ label.narrow { max-width: 360px; }
 
 /* full-screen image viewer (the payment QR); the same look as on the landing page, here so the member app has it too */
 .lp-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.82); cursor: zoom-out; overflow: auto; }
-.lp-lightbox img { margin: auto; width: min(900px, 100%); height: auto; border-radius: 8px; background: #fff; cursor: default; }
+.lp-lightbox img { margin: auto; width: min(900px, 100%); height: auto; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); object-fit: contain; border-radius: 8px; background: #fff; cursor: default; }
 .lp-lightbox-close { position: fixed; top: 18px; right: 22px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #111; font-size: 1.8rem; line-height: 1; cursor: pointer; }
 
 /* the level lists (Team Performance, Leadership): after a certain height they scroll inside the card, the heading row stays on top */
@@ -834,3 +834,20 @@ label.narrow { max-width: 360px; }
 
 /* My Team: after 10 members the list scrolls inside its card */
 .direct-list.scroll { max-height: 620px; overflow-y: auto; padding-right: 6px; }
+
+/* Leaderboard on a phone: position, name and amount each keep their own space (the name wraps, the amount never runs over it) */
+@media (max-width: 520px) {
+  .board-row { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 12px; }
+  .board-pos { min-width: 40px; width: 40px; padding: 0; }
+  .board-who { gap: 8px; min-width: 0; }
+  .board-name { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+  .board-count { font-size: 0.9rem; white-space: nowrap; }
+}
+
+/* Team Performance levels on a phone: Rank, Points and Bonus fill the screen; swipe left for Extra reward and Status */
+@media (max-width: 700px) {
+  .table-wrap:has(table.ladder-swipe) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.ladder-swipe { width: 166%; max-width: none; table-layout: fixed; }
+  table.ladder-swipe th, table.ladder-swipe td { width: 20%; overflow-wrap: anywhere; padding-left: 6px; padding-right: 6px; font-size: 0.8rem; }
+  table.ladder-swipe td:nth-child(3) { white-space: nowrap; letter-spacing: -0.02em; }
+}
