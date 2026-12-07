@@ -53,7 +53,7 @@ export default function PaymentBox() {
         {p.note && <small className="muted">{p.note}</small>}
         <small className="muted">After paying, enter the transaction ID and add a screenshot of the payment.</small>
       </div>
-      {big && p.qrUrl && <Lightbox src={p.qrUrl} alt="Scan this QR code to pay" onClose={() => setBig(false)} />}
+      {big && p.qrUrl && <Lightbox large src={p.qrUrl} alt="Scan this QR code to pay" onClose={() => setBig(false)} />}
     </div>
   );
 }

@@ -109,7 +109,11 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .lp-cert-thumb:hover { transform: translateY(-3px); }
 .lp-cert-thumb img { display: block; max-width: min(340px, 80vw); max-height: 440px; width: auto; height: auto; }
 .lp-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.82); cursor: zoom-out; animation: lp-fade 0.2s ease both; overflow: auto; }
-.lp-lightbox img { margin: auto; width: min(900px, 100%); height: auto; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); object-fit: contain; border-radius: 8px; background: #fff; cursor: default; }
+.lp-lightbox { align-items: center; justify-content: center; }
+/* the picture keeps its own shape and is only made smaller when it does not fit the screen: no empty bars at the sides */
+.lp-lightbox img { margin: auto; width: auto; height: auto; max-width: min(900px, 100%); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); border-radius: 8px; background: transparent; cursor: default; }
+/* a payment QR is small by nature, so it is shown big (and on white so it scans) */
+.lp-lightbox.large img { width: min(92vw, calc(100vh - 48px), 700px); width: min(92vw, calc(100dvh - 48px), 700px); background: #fff; padding: 12px; object-fit: contain; }
 .lp-lightbox-close { position: fixed; top: 18px; right: 22px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #111; font-size: 1.8rem; line-height: 1; cursor: pointer; }
 @keyframes lp-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lp-fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

@@ -820,7 +820,11 @@ label.narrow { max-width: 360px; }
 
 /* full-screen image viewer (the payment QR); the same look as on the landing page, here so the member app has it too */
 .lp-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.82); cursor: zoom-out; overflow: auto; }
-.lp-lightbox img { margin: auto; width: min(900px, 100%); height: auto; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); object-fit: contain; border-radius: 8px; background: #fff; cursor: default; }
+.lp-lightbox { align-items: center; justify-content: center; }
+/* the picture keeps its own shape and is only made smaller when it does not fit the screen: no empty bars at the sides */
+.lp-lightbox img { margin: auto; width: auto; height: auto; max-width: min(900px, 100%); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); border-radius: 8px; background: transparent; cursor: default; }
+/* a payment QR is small by nature, so it is shown big (and on white so it scans) */
+.lp-lightbox.large img { width: min(92vw, calc(100vh - 48px), 700px); width: min(92vw, calc(100dvh - 48px), 700px); background: #fff; padding: 12px; object-fit: contain; }
 .lp-lightbox-close { position: fixed; top: 18px; right: 22px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #111; font-size: 1.8rem; line-height: 1; cursor: pointer; }
 
 /* the level lists (Team Performance, Leadership): after a certain height they scroll inside the card, the heading row stays on top */
