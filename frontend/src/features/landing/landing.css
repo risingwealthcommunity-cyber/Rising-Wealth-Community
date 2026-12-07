@@ -108,7 +108,7 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .lp-cert-thumb { margin-top: 10px; padding: 0; border: 1px solid var(--lp-line); border-radius: 12px; background: #fff; cursor: zoom-in; overflow: hidden; box-shadow: 0 10px 30px rgba(30, 20, 5, 0.14); transition: transform 0.2s; }
 .lp-cert-thumb:hover { transform: translateY(-3px); }
 .lp-cert-thumb img { display: block; max-width: min(340px, 80vw); max-height: 440px; width: auto; height: auto; }
-.lp-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.82); cursor: zoom-out; animation: lp-fade 0.2s ease both; overflow: auto; }
+.lp-lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.94); cursor: zoom-out; animation: lp-fade 0.2s ease both; overflow: auto; }
 .lp-lightbox { align-items: center; justify-content: center; }
 /* the picture keeps its own shape and is only made smaller when it does not fit the screen: no empty bars at the sides */
 .lp-lightbox img { margin: auto; width: auto; height: auto; max-width: min(900px, 100%); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); border-radius: 8px; background: transparent; cursor: default; }

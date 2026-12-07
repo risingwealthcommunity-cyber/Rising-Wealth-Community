@@ -819,7 +819,7 @@ label.narrow { max-width: 360px; }
 .tnode .tn-code { display: block; font-size: 0.66rem; letter-spacing: 0.03em; color: var(--muted); }
 
 /* full-screen image viewer (the payment QR); the same look as on the landing page, here so the member app has it too */
-.lp-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.82); cursor: zoom-out; overflow: auto; }
+.lp-lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; padding: 24px; background: rgba(8, 6, 2, 0.94); cursor: zoom-out; overflow: auto; }
 .lp-lightbox { align-items: center; justify-content: center; }
 /* the picture keeps its own shape and is only made smaller when it does not fit the screen: no empty bars at the sides */
 .lp-lightbox img { margin: auto; width: auto; height: auto; max-width: min(900px, 100%); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); border-radius: 8px; background: transparent; cursor: default; }
