@@ -6,7 +6,7 @@ import { decryptField, encryptField } from '../../shared/crypto/field';
 import { paiseToDecimal } from '../income/income.service';
 import { storeFile } from '../../shared/storage';
 import { createOneTimeToken, hashToken } from '../auth/auth.tokens';
-import { sendTxnResetEmail } from '../../shared/mail/mailer';
+import { sendTxnResetEmail, sendWithdrawalSuccessEmail } from '../../shared/mail/mailer';
 import { config } from '../../config/env';
 
 const ROUNDS = process.env.NODE_ENV === 'test' ? 4 : 12;
@@ -329,6 +329,7 @@ export const walletService = {
       if (taken.count !== 1) throw new AppError('The wallet no longer holds this amount.', 409);
       await tx.ledgerEntry.create({ data: { userId: r.userId, type: 'WITHDRAWAL', amount: r.amount.neg(), note: 'Withdrawal paid' } });
     }, TX);
+    void this.notifyPaid(id); // the member is told at once; a mail problem never undoes the payment
   },
 
   /** Moves a waiting withdrawal to "Processing" (with an optional message for the member) or back to waiting. */
@@ -374,7 +375,23 @@ export const walletService = {
       });
       await tx.ledgerEntry.create({ data: { userId: memberId, type: 'WITHDRAWAL', amount: dec(-rupees), note: 'Paid by admin' } });
       return w;
-    }, TX);
+    }, TX).then((w) => {
+      void this.notifyPaid(w.id);
+      return w;
+    });
+  },
+
+  /** Emails the member that their withdrawal was paid (amount, transaction ID, bank, date). Never throws: the payment is already done. */
+  async notifyPaid(withdrawalId: string): Promise<void> {
+    try {
+      const w = await prisma.withdrawalRequest.findUnique({ where: { id: withdrawalId }, include: { user: { select: { name: true, email: true } } } });
+      if (!w || w.status !== 'APPROVED' || !w.payoutRef) return;
+      const bank = await this.bankMasked(w.userId);
+      const account = bank ? `${bank.bankName} ${bank.account}`.trim() : 'Registered bank account';
+      await sendWithdrawalSuccessEmail(w.user.email, { name: w.user.name, amount: Number(w.amount), reference: w.payoutRef, account, paidAt: w.processedAt ?? new Date() });
+    } catch (err) {
+      console.error('Withdrawal success email failed:', (err as Error).message);
+    }
   },
 
   async rejectWithdrawal(id: string, adminId: string, note?: string) {

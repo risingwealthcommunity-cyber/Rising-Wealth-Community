@@ -2056,6 +2056,18 @@ test('WITHDRAWAL: needs bank details, reserves the amount, and the wallet is deb
   assert.equal((await admin.call('POST', `/api/admin/withdrawals/${listed.id}/approve`, paid)).status, 200);
   assert.equal((await admin.call('POST', `/api/admin/withdrawals/${listed.id}/approve`, { ...paid, reference: 'UTR-PAYOUT-2' })).status, 409, 'once only');
 
+  // the member is emailed as soon as it is paid: amount, transaction ID, bank (masked) and status
+  let mail = lastMail(top.email, 'withdrawal');
+  for (let i = 0; i < 40 && !mail; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    mail = lastMail(top.email, 'withdrawal');
+  }
+  assert.ok(mail, 'a withdrawal email was sent');
+  assert.ok(mail!.subject!.includes('300.00'), 'the amount is in the subject');
+  assert.ok(mail!.html!.includes('UTR-PAYOUT-1') && mail!.html!.includes('Credited') && mail!.html!.includes('300.00'));
+  assert.ok(mail!.html!.includes('9012') && !mail!.html!.includes('123456789012'), 'only the last 4 digits of the account are shown');
+  assert.equal(outbox.filter((m) => m.to === top.email && m.kind === 'withdrawal').length, 1, 'once, not again for the refused second approval');
+
   // the proof is recorded and visible to the admin and to the member, nobody else
   const paidRow = ((await admin.call('GET', '/api/admin/withdrawals?status=APPROVED')).json.data.items as any[]).find((x) => x.id === listed.id);
   assert.deepEqual([paidRow.payoutRef, paidRow.hasProof], ['UTR-PAYOUT-1', true]);

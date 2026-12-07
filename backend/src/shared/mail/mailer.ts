@@ -4,7 +4,7 @@ import { config } from '../../config/env';
 
 export interface OutboxItem {
   to: string;
-  kind: 'verify' | 'reset' | 'txn-reset' | 'otp' | 'changed';
+  kind: 'verify' | 'reset' | 'txn-reset' | 'otp' | 'changed' | 'withdrawal';
   link?: string;
   otp?: string;
   /** What the email says. Only filled in by the test mailbox. */
@@ -193,3 +193,73 @@ export const sendAdminLoginOtpEmail = (to: string, otp: string) =>
       text: `Your ${BRAND} admin login code: ${otp}\n\nIt expires in 10 minutes. If you did not just log in, change your password.`
     }
   );
+
+const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The email a member gets the moment a withdrawal is paid: amount, transaction ID, where it went, and when. */
+export const sendWithdrawalSuccessEmail = (
+  to: string,
+  d: { name: string; amount: number; reference: string; account: string; paidAt: Date }
+) => {
+  const amount = d.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const when = d.paidAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  const logo = `${config.frontendUrl}/logo.png`;
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:11px 0;border-bottom:1px solid #e6dfc9;color:#7a7360;font-size:13px">${label}</td><td align="right" style="padding:11px 0;border-bottom:1px solid #e6dfc9;color:#1a1200;font-size:14px;font-weight:700">${value}</td></tr>`;
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#0b0803;font-family:Arial,Helvetica,sans-serif;color:#f4efe0">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0">Your withdrawal of Rs ${amount} has been credited to your bank account.</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0803;padding:28px 12px">
+<tr><td align="center">
+  <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#12100a;border:1px solid #2b2410;border-radius:18px;overflow:hidden">
+    <tr><td align="center" style="padding:30px 28px 6px"><img src="${logo}" width="76" height="76" alt="${BRAND}" style="display:block;border-radius:16px;border:0"></td></tr>
+    <tr><td align="center" style="padding:6px 28px 2px;color:#e3aa2c;font-size:20px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Rising Wealth</td></tr>
+    <tr><td align="center" style="padding:0 28px 18px;color:#8d8668;font-size:11px;letter-spacing:.3em;text-transform:uppercase">Community</td></tr>
+    <tr><td align="center" style="padding:0 28px"><span style="display:inline-block;padding:6px 16px;border-radius:999px;background:#10331f;color:#4fe08a;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase">Withdrawal successful</span></td></tr>
+    <tr><td align="center" style="padding:18px 28px 4px;color:#ffffff;font-size:34px;font-weight:800">&#8377; ${amount}</td></tr>
+    <tr><td align="center" style="padding:0 28px 22px;color:#8d8668;font-size:11px;letter-spacing:.14em;text-transform:uppercase">Successfully credited to your bank account</td></tr>
+    <tr><td style="padding:0 28px">
+      ${para(`Dear ${esc(d.name)},`).replace('#33382f', '#f4efe0')}
+      ${para('We are pleased to inform you that your withdrawal request has been successfully processed.').replace('#33382f', '#d9d2bb')}
+      ${para('The amount has been credited to your registered bank account.').replace('#33382f', '#d9d2bb')}
+    </td></tr>
+    <tr><td style="padding:4px 28px 22px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6e9;border-radius:14px;padding:6px 20px">
+        <tr><td colspan="2" style="padding:14px 0 6px;color:#b07d10;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase">Transaction details</td></tr>
+        ${row('Withdrawal amount', `&#8377; ${amount}`)}
+        ${row('Transaction ID', esc(d.reference))}
+        ${row('Bank account', esc(d.account))}
+        ${row('Payment date', esc(when))}
+        <tr><td style="padding:11px 0 14px;color:#7a7360;font-size:13px">Payment status</td><td align="right" style="padding:11px 0 14px"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#d9f2e2;color:#12663a;font-size:12px;font-weight:700">Credited</span></td></tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:0 28px">
+      <p style="margin:0 0 6px;font-size:15px;font-weight:700;color:#ffffff">Thank you for being part of our community!</p>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#d9d2bb">Your trust and association mean a lot to us. We appreciate having you as a valued member of Rising Wealth Community. For any assistance, please contact our official support team.</p>
+    </td></tr>
+    <tr><td align="center" style="padding:18px 28px 26px;border-top:1px solid #2b2410;color:#8d8668;font-size:11px;line-height:1.7">
+      <span style="color:#e3aa2c;font-weight:700;letter-spacing:.08em">RISING WEALTH COMMUNITY</span><br>Building connections. Creating opportunities.<br>Official communication | ${BRAND}
+    </td></tr>
+  </table>
+</td></tr></table></body></html>`;
+  return deliver(
+    { to, kind: 'withdrawal' },
+    {
+      subject: `Withdrawal successful: Rs ${amount} | ${BRAND}`,
+      html,
+      text: `Dear ${d.name},
+
+Your withdrawal request has been successfully processed. The amount has been credited to your registered bank account.
+
+Withdrawal amount: Rs ${amount}
+Transaction ID: ${d.reference}
+Bank account: ${d.account}
+Payment date: ${when}
+Payment status: Credited
+
+Thank you for being part of our community!
+${BRAND}`
+    }
+  );
+};
