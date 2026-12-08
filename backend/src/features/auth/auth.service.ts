@@ -190,6 +190,14 @@ async function completeVerification(user: User) {
   }
 }
 
+/** Sends the verification mail again to an unverified account (at most one a minute). Used when someone signs up twice. */
+async function sendVerificationAgain(emailNormalized: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { email: emailNormalized } });
+  if (!user || user.isVerified) return;
+  if (sentJustNow(user.emailVerifyExpiry, EMAIL_VERIFICATION_TTL_MS)) return;
+  await issueVerification(user);
+}
+
 const INVALID_CODE = 'Invalid or expired code. If this keeps happening, request a new one.';
 
 /** After a wrong code: count it, and burn the code once it has been guessed wrong too many times. */
@@ -230,7 +238,11 @@ export const authService = {
 
     // Do not reveal whether the account already exists.
     const email = normalizeEmail(input.email);
-    if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) return;
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, isVerified: true } });
+    if (existing) {
+      if (!existing.isVerified) await sendVerificationAgain(email).catch(() => undefined); // an unverified signup that never got its mail
+      return;
+    }
 
     if (input.phone && (await prisma.user.findUnique({ where: { phone: input.phone }, select: { id: true } }))) {
       throw new AppError('Mobile number already registered', 409);
@@ -263,8 +275,13 @@ export const authService = {
     }
     if (!user) throw new AppError('Could not complete registration, please try again', 503);
 
-    // If sending fails the account stays and the user can use "resend verification".
-    await issueVerification(user);
+    // If sending fails the account stays (and the real reason goes to the server log): the member lands on the "check your email" page
+    // and can press "resend", instead of seeing an Internal Server Error with an account that already exists.
+    try {
+      await issueVerification(user);
+    } catch (err) {
+      console.error('Verification email could not be sent:', (err as Error).message);
+    }
   },
 
   async verifyEmail(token: string): Promise<void> {
@@ -283,7 +300,12 @@ export const authService = {
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
     if (!user || user.isVerified) return; // prevent account enumeration
     if (sentJustNow(user.emailVerifyExpiry, EMAIL_VERIFICATION_TTL_MS)) return; // one email per minute
-    await issueVerification(user);
+    try {
+      await issueVerification(user);
+    } catch (err) {
+      console.error('Verification email could not be sent:', (err as Error).message);
+      throw new AppError('We could not send the email right now. Please try again in a few minutes.', 503);
+    }
   },
 
   /** The 6-digit alternative to the emailed link. Every failure looks the same from outside. */
