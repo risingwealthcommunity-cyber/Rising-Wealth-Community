@@ -17,6 +17,7 @@ export interface Camp {
   needsProof: boolean;
   isDemat: boolean;
   paysPassive: boolean;
+  isTrade?: boolean;
   isActive: boolean;
   status?: 'LIVE' | 'EXPIRED';
   reportsOpen?: boolean;
@@ -34,6 +35,7 @@ const EMPTY = {
   needsProof: true,
   isDemat: false,
   paysPassive: true,
+  isTrade: false,
   isActive: true
 };
 
@@ -58,6 +60,7 @@ const body = (f: Omit<Form, 'reward'>, reward: number) => ({
   needsProof: f.needsProof,
   isDemat: f.isDemat,
   paysPassive: f.paysPassive,
+  isTrade: f.isTrade,
   isActive: f.isActive
 });
 
@@ -72,6 +75,7 @@ const formOf = (c: Camp): Form => ({
   needsProof: c.needsProof,
   isDemat: c.isDemat,
   paysPassive: c.paysPassive ?? true,
+  isTrade: c.isTrade ?? false,
   isActive: c.isActive
 });
 
@@ -195,6 +199,13 @@ export default function AdminCampaigns() {
         <Switch checked={form.isDemat} onChange={(v) => set('isDemat', v)} label="Demat account opening (a paid report also pays the Demat income plan: member's direct income + 5 sponsor levels)" />
         <Switch checked={form.paysPassive} onChange={(v) => set('paysPassive', v)} label="Passive income on this campaign (5 sponsor levels: 9 / 5 / 3 / 2 / 1%)" />
         {!form.paysPassive && <p className="muted">Turned off: the member gets the campaign income, but nothing goes to the 5 levels above them for this campaign.</p>}
+        <Switch checked={form.isTrade} onChange={(v) => set('isTrade', v)} label="Trade campaign (the account must make its first trade before the report is approved)" />
+        {form.isTrade && (
+          <p className="muted">
+            Turned on: in Reports, a report of this campaign also gets a <b>Ready to trade</b> option. It pays nothing, it only tells the member the account is cleared to
+            trade. After the trade you approve or reject the report as usual.
+          </p>
+        )}
 
         <div className="campaign-logo-slot">
           {editing ? (
@@ -246,7 +257,7 @@ export default function AdminCampaigns() {
                 <small>
                   Link type: <b>{c.linkType === 'PERSONAL' ? 'Personalised' : 'Standard'}</b>
                   {c.groupName ? ` · Group: ${c.groupName}` : ''}
-                  {c.isDemat ? ' · Demat plan' : ''}
+                  {c.isDemat ? ' · Demat plan' : ''}{c.isTrade ? ' · Trade campaign' : ''}
                 </small>
               </div>
             </div>

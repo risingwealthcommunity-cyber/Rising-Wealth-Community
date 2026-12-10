@@ -862,3 +862,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .card, .level, .alert, .direct-row, .campaign { overflow-wrap: break-word; }
 h1, h2, h3 { overflow-wrap: break-word; }
 .btn { white-space: normal; text-align: center; }
+
+/* a trade-campaign report that is cleared for its first trade */
+.badge.ready_to_trade { background: #dbeafe; color: #1d4ed8; }

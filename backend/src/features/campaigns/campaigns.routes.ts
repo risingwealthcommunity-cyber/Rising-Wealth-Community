@@ -65,7 +65,7 @@ campaignRoutes.get('/stats', requireAuth, async (req: Request, res: Response) =>
   res.json({ success: true, data: { total, approved, earnings: Math.max(0, Math.round((Number(earned._sum.amount ?? 0) - cuts) * 100) / 100) } });
 });
 
-const reportView = (r: { id: string; holderName: string; mobile: string; status: string; note: string | null; createdAt: Date; fileMime?: string | null; campaign: { id: string; title: string; reward: unknown } }) => ({
+const reportView = (r: { id: string; holderName: string; mobile: string; status: string; note: string | null; createdAt: Date; fileMime?: string | null; campaign: { id: string; title: string; reward: unknown; isTrade?: boolean } }) => ({
   id: r.id,
   holderName: r.holderName,
   mobile: r.mobile,
@@ -73,7 +73,7 @@ const reportView = (r: { id: string; holderName: string; mobile: string; status:
   note: r.note,
   createdAt: r.createdAt,
   hasFile: Boolean(r.fileMime),
-  campaign: { id: r.campaign.id, title: r.campaign.title, reward: Number(r.campaign.reward) }
+  campaign: { id: r.campaign.id, title: r.campaign.title, reward: Number(r.campaign.reward), isTrade: Boolean(r.campaign.isTrade) }
 });
 
 campaignRoutes.get('/reports', requireAuth, async (req: Request, res: Response) => {
@@ -81,7 +81,7 @@ campaignRoutes.get('/reports', requireAuth, async (req: Request, res: Response) 
     where: { userId: req.user!.id },
     orderBy: { createdAt: 'desc' },
     take: 200,
-    select: { id: true, holderName: true, mobile: true, status: true, note: true, createdAt: true, fileMime: true, campaign: { select: { id: true, title: true, reward: true } } }
+    select: { id: true, holderName: true, mobile: true, status: true, note: true, createdAt: true, fileMime: true, campaign: { select: { id: true, title: true, reward: true, isTrade: true } } }
   });
   res.json({ success: true, data: { items: items.map(reportView) } });
 });
@@ -190,14 +190,16 @@ const campaignSchema = z.object({
   needsProof: z.boolean().default(true),
   isDemat: z.boolean().default(false),
   paysPassive: z.boolean().default(true),
+  isTrade: z.boolean().default(false),
   isActive: z.boolean().default(true)
 });
 
-const adminCampaign = (c: { id: string; title: string; description: string; reward: unknown; url: string; videoUrl: string; needsProof: boolean; isActive: boolean; isDemat: boolean; paysPassive: boolean; groupName: string; linkType: string; expiredAt?: Date | null; reportsOpen?: boolean }, logo?: string) => ({
+const adminCampaign = (c: { id: string; title: string; description: string; reward: unknown; url: string; videoUrl: string; needsProof: boolean; isActive: boolean; isDemat: boolean; paysPassive: boolean; isTrade: boolean; groupName: string; linkType: string; expiredAt?: Date | null; reportsOpen?: boolean }, logo?: string) => ({
   ...publicCampaign(c, logo),
   isActive: c.isActive,
   isDemat: c.isDemat,
-  paysPassive: c.paysPassive
+  paysPassive: c.paysPassive,
+  isTrade: c.isTrade
 });
 
 campaignAdminRoutes.get('/campaigns', async (_req: Request, res: Response) => {
@@ -247,7 +249,7 @@ campaignAdminRoutes.delete('/campaigns/:id', async (req: Request, res: Response)
   res.json({ success: true, message: 'Campaign deleted' });
 });
 
-const STATES = ['PENDING', 'APPROVED', 'REJECTED', 'INCOMPLETE', 'MISSING', 'ALREADY_EXISTING'] as const;
+const STATES = ['PENDING', 'APPROVED', 'REJECTED', 'INCOMPLETE', 'MISSING', 'ALREADY_EXISTING', 'READY_TO_TRADE'] as const;
 const statusOf = (v: unknown) => z.enum(STATES).catch('PENDING').parse(v);
 
 /** ?status= a state or ALL, ?campaignId=, ?q= (member, account holder, mobile or Affiliate ID). Newest first. */
@@ -274,7 +276,7 @@ campaignAdminRoutes.get('/reports', async (req: Request, res: Response) => {
     take: 500,
     select: {
       id: true, holderName: true, mobile: true, status: true, note: true, createdAt: true, processedAt: true, fileName: true, fileMime: true,
-      campaign: { select: { id: true, title: true, reward: true } },
+      campaign: { select: { id: true, title: true, reward: true, isTrade: true } },
       user: { select: { id: true, name: true, email: true, referralCode: true } }
     }
   });
@@ -291,7 +293,7 @@ campaignAdminRoutes.post('/reports/:id/approve', async (req: Request, res: Respo
     const rewarded = await tx.campaignReport.findFirst({ where: { campaignId: r.campaignId, mobile: r.mobile, status: 'APPROVED', id: { not: id } } });
     if (rewarded) throw new AppError('This mobile number was already rewarded for this campaign.', 409);
 
-    const claimed = await tx.campaignReport.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'APPROVED', processedAt: new Date(), processedBy: req.user!.id } });
+    const claimed = await tx.campaignReport.updateMany({ where: { id, status: { in: ['PENDING', 'READY_TO_TRADE'] } }, data: { status: 'APPROVED', processedAt: new Date(), processedBy: req.user!.id } });
     if (claimed.count !== 1) throw new AppError('Report already processed', 409);
 
     if (r.campaign.reward.gt(0)) {
@@ -323,16 +325,24 @@ campaignAdminRoutes.post('/reports/:id/approve', async (req: Request, res: Respo
   res.json({ success: true, message: 'Approved and the reward was added to the wallet.' });
 });
 
-const markSchema = z.object({ status: z.enum(['REJECTED', 'INCOMPLETE', 'MISSING', 'ALREADY_EXISTING']), note: z.string().trim().max(200).optional() });
+const markSchema = z.object({ status: z.enum(['REJECTED', 'INCOMPLETE', 'MISSING', 'ALREADY_EXISTING', 'READY_TO_TRADE']), note: z.string().trim().max(200).optional() });
 
 /**
  * The review decisions that pay nothing: Reject, Incomplete (the member can fix and resend), Missing (account not found),
- * Already existing (that account was registered before). Only for a report that is waiting.
+ * Already existing (that account was registered before), and for a trade campaign Ready to trade (the account may make its first
+ * trade; the report is approved or rejected after that). Only for a report that is waiting (or, after Ready to trade, still open).
  */
 campaignAdminRoutes.post('/reports/:id/mark', validateBody(markSchema), async (req: Request, res: Response) => {
   const { status, note } = req.body as z.infer<typeof markSchema>;
+  const id = String(req.params.id);
+  if (status === 'READY_TO_TRADE') {
+    const r = await prisma.campaignReport.findUnique({ where: { id }, select: { campaign: { select: { isTrade: true } } } });
+    if (!r) throw new AppError('Report not found or already processed', 409);
+    if (!r.campaign.isTrade) throw new AppError('Ready to trade is only for a trade campaign.', 400);
+  }
   const done = await prisma.campaignReport.updateMany({
-    where: { id: String(req.params.id), status: 'PENDING' },
+    // after Ready to trade the report is still open for Approve, Reject and the other decisions, but it cannot be marked Ready twice
+    where: { id, status: status === 'READY_TO_TRADE' ? 'PENDING' : { in: ['PENDING', 'READY_TO_TRADE'] } },
     data: { status, processedAt: new Date(), processedBy: req.user!.id, note: note || null }
   });
   if (done.count !== 1) throw new AppError('Report not found or already processed', 409);
@@ -342,7 +352,7 @@ campaignAdminRoutes.post('/reports/:id/mark', validateBody(markSchema), async (r
 campaignAdminRoutes.post('/reports/:id/reject', async (req: Request, res: Response) => {
   const note = z.object({ note: z.string().trim().max(200).optional() }).catch({}).parse(req.body ?? {}).note;
   const done = await prisma.campaignReport.updateMany({
-    where: { id: String(req.params.id), status: 'PENDING' },
+    where: { id: String(req.params.id), status: { in: ['PENDING', 'READY_TO_TRADE'] } },
     data: { status: 'REJECTED', processedAt: new Date(), processedBy: req.user!.id, note: note || null }
   });
   if (done.count !== 1) throw new AppError('Report not found or already processed', 409);

@@ -4,8 +4,8 @@ import { inr, label } from '../../shared/format';
 import { openProof } from '../campaigns/ReportsPage';
 import { useRun } from '../../shared/useRun';
 
-type State = 'PENDING' | 'APPROVED' | 'REJECTED' | 'INCOMPLETE' | 'MISSING' | 'ALREADY_EXISTING';
-type Mark = 'REJECTED' | 'INCOMPLETE' | 'MISSING' | 'ALREADY_EXISTING';
+type State = 'PENDING' | 'APPROVED' | 'REJECTED' | 'INCOMPLETE' | 'MISSING' | 'ALREADY_EXISTING' | 'READY_TO_TRADE';
+type Mark = 'REJECTED' | 'INCOMPLETE' | 'MISSING' | 'ALREADY_EXISTING' | 'READY_TO_TRADE';
 
 interface Report {
   id: string;
@@ -16,12 +16,13 @@ interface Report {
   createdAt: string;
   processedAt: string | null;
   hasFile?: boolean;
-  campaign: { id: string; title: string; reward: number };
+  campaign: { id: string; title: string; reward: number; isTrade?: boolean };
   user: { name: string; email: string; referralCode: string };
 }
 
 const FILTERS: [string, string][] = [
   ['PENDING', 'Waiting'],
+  ['READY_TO_TRADE', 'Ready to trade'],
   ['APPROVED', 'Approved'],
   ['INCOMPLETE', 'Incomplete'],
   ['MISSING', 'Missing'],
@@ -37,6 +38,14 @@ const MARKS: { status: Mark; text: string; hint: string }[] = [
   { status: 'MISSING', text: 'Missing', hint: 'The account could not be found.' },
   { status: 'ALREADY_EXISTING', text: 'Already Existing', hint: 'This account was registered before.' }
 ];
+
+/** Trade campaigns only: nothing is paid, the member is told the account may make its first trade. */
+const READY: { status: Mark; text: string; hint: string } = {
+  status: 'READY_TO_TRADE',
+  text: 'Ready to trade',
+  hint: 'The account is cleared to make its first trade. Nothing is paid now; approve or reject the report after the trade.'
+};
+const canReady = (r: Report) => r.status === 'PENDING' && Boolean(r.campaign.isTrade);
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -76,7 +85,7 @@ export default function AdminReports() {
   }, [items, asc]);
 
   const closeMenu = (el: HTMLElement) => el.closest('details')?.removeAttribute('open');
-  const waiting = (rows ?? []).filter((r) => r.status === 'PENDING');
+  const waiting = (rows ?? []).filter((r) => r.status === 'PENDING' || r.status === 'READY_TO_TRADE');
   const chosen = waiting.filter((r) => picked.has(r.id));
   const allTicked = waiting.length > 0 && chosen.length === waiting.length;
 
@@ -111,7 +120,7 @@ export default function AdminReports() {
     batch([r], (x) => api(`/admin/reports/${x.id}/approve`, { method: 'POST' }), 'approved and the reward was added to the wallet.');
   };
 
-  const markMany = (targets: Report[], m: (typeof MARKS)[number], el?: HTMLElement) => {
+  const markMany = (targets: Report[], m: { status: Mark; text: string; hint: string }, el?: HTMLElement) => {
     if (el) closeMenu(el);
     const answer = window.prompt(`${m.text}${targets.length > 1 ? ` (${targets.length} reports)` : ''}: ${m.hint}\n\nReason the member can see (optional):`);
     if (answer === null) return;
@@ -178,6 +187,11 @@ export default function AdminReports() {
           <button className="btn ok" type="button" disabled={act.busy} onClick={approveMany}>
             Approve selected
           </button>
+          {chosen.every(canReady) && (
+            <button className="btn ghost" type="button" title={READY.hint} disabled={act.busy} onClick={() => markMany(chosen, READY)}>
+              {READY.text}
+            </button>
+          )}
           {MARKS.map((m) => (
             <button className="btn ghost" type="button" key={m.status} title={m.hint} disabled={act.busy} onClick={() => markMany(chosen, m)}>
               {m.text}
@@ -223,7 +237,7 @@ export default function AdminReports() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="tick">
-                    {r.status === 'PENDING' && <input type="checkbox" aria-label={`Select the report of ${r.holderName}`} checked={picked.has(r.id)} onChange={() => flip(r.id)} />}
+                    {(r.status === 'PENDING' || r.status === 'READY_TO_TRADE') && <input type="checkbox" aria-label={`Select the report of ${r.holderName}`} checked={picked.has(r.id)} onChange={() => flip(r.id)} />}
                   </td>
                   <td>
                     <b>{r.campaign.title}</b>
@@ -259,11 +273,16 @@ export default function AdminReports() {
                         ) : (
                           <small className="muted">No proof (not required, or removed 2 months after approval)</small>
                         )}
-                        {r.status === 'PENDING' && (
+                        {(r.status === 'PENDING' || r.status === 'READY_TO_TRADE') && (
                           <>
                             <button type="button" className="ok" disabled={act.busy} onClick={(e) => approveOne(r, e.currentTarget)}>
                               Approve
                             </button>
+                            {canReady(r) && (
+                              <button type="button" title={READY.hint} disabled={act.busy} onClick={(e) => markMany([r], READY, e.currentTarget)}>
+                                {READY.text}
+                              </button>
+                            )}
                             {MARKS.map((m) => (
                               <button type="button" key={m.status} title={m.hint} disabled={act.busy} onClick={(e) => markMany([r], m, e.currentTarget)}>
                                 {m.text}

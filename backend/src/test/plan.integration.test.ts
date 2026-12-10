@@ -2608,6 +2608,61 @@ test('REPORT DELETE AND DUPLICATES: any report except an approved one can be del
   assert.equal((await send(other, c1, '9400000099')).status, 409, 'and it keeps blocking duplicates');
 });
 
+test('TRADE CAMPAIGN: Ready to trade pays nothing and clears the account; the report is approved or rejected after the trade', async () => {
+  const m = await signup('RWCROOT', 'RIGHT', 'mny_tr_one');
+  const mk = async (title: string, isTrade: boolean) => (await admin.call('POST', '/api/admin/campaigns', { title, description: '', reward: 200, url: 'https://example.com/t', videoUrl: '', needsProof: true, isDemat: false, isActive: true, isTrade })).json.data;
+  const trade = await mk('Trade test', true);
+  const plain = await mk('Plain test', false);
+  assert.equal(trade.isTrade, true);
+  assert.equal(plain.isTrade, false, 'off by default for an ordinary campaign');
+  assert.equal((await admin.call('POST', '/api/admin/campaigns', { title: 'Default off', description: '', reward: 10, url: '', videoUrl: '', needsProof: false, isDemat: false, isActive: true })).json.data.isTrade, false, 'the switch is off unless it is turned on');
+
+  const send = async (campaignId: string, mobile: string) => {
+    const r = await m.c.call('POST', '/api/campaigns/reports', { campaignId, holderName: 'Trader', mobile, fileName: 'p.png', fileData: REPORT_PNG });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return r.json.data.id as string;
+  };
+  const mark = (id: string, status: string, note?: string) => admin.call('POST', `/api/admin/reports/${id}/mark`, { status, ...(note ? { note } : {}) });
+  const w0 = (await walletOf(m.c)).totalEarned;
+
+  // only a trade campaign can be marked ready; an ordinary one refuses
+  const ordinary = await send(plain.id, '9500000001');
+  assert.equal((await mark(ordinary, 'READY_TO_TRADE')).status, 400, 'not a trade campaign');
+  const a = await send(trade.id, '9500000002');
+  assert.equal((await m.c.call('POST', `/api/admin/reports/${a}/mark`, { status: 'READY_TO_TRADE' })).status, 403, 'members cannot mark');
+  assert.equal((await mark(a, 'READY_TO_TRADE', 'Go ahead and trade')).status, 200);
+  assert.equal((await mark(a, 'READY_TO_TRADE')).status, 409, 'not twice');
+
+  // nothing was paid, the member sees the state and the note, the admin can filter for it
+  assert.equal((await walletOf(m.c)).totalEarned, w0);
+  const mine = ((await m.c.call('GET', '/api/campaigns/reports')).json.data.items as any[]).find((r) => r.id === a);
+  assert.deepEqual([mine.status, mine.note], ['READY_TO_TRADE', 'Go ahead and trade']);
+  assert.equal(mine.campaign.isTrade, true);
+  const ready = (await admin.call('GET', `/api/admin/reports?status=READY_TO_TRADE&campaignId=${trade.id}`)).json.data.items as any[];
+  assert.deepEqual(ready.map((r) => r.id), [a]);
+  assert.equal(ready[0].campaign.isTrade, true);
+  assert.equal((await m.c.call('PUT', `/api/campaigns/reports/${a}`, { holderName: 'Changed', mobile: '9500000002' })).status, 409, 'a cleared report is not edited');
+
+  // after the trade the report is approved as usual and the reward is paid once
+  assert.equal((await admin.call('POST', `/api/admin/reports/${a}/approve`)).status, 200);
+  assert.equal((await walletOf(m.c)).totalEarned, w0 + 200);
+  assert.equal((await admin.call('POST', `/api/admin/reports/${a}/approve`)).status, 409, 'rewarded once');
+
+  // or it is rejected after the trade
+  const b = await send(trade.id, '9500000003');
+  assert.equal((await mark(b, 'READY_TO_TRADE')).status, 200);
+  assert.equal((await admin.call('POST', `/api/admin/reports/${b}/reject`, { note: 'Trade not done' })).status, 200);
+  const rejected = ((await m.c.call('GET', '/api/campaigns/reports')).json.data.items as any[]).find((r) => r.id === b);
+  assert.deepEqual([rejected.status, rejected.note], ['REJECTED', 'Trade not done']);
+  assert.equal((await walletOf(m.c)).totalEarned, w0 + 200, 'a rejected report pays nothing');
+
+  // a cleared report can also be sent back as incomplete, and the member can delete it (it is not approved)
+  const c = await send(trade.id, '9500000004');
+  assert.equal((await mark(c, 'READY_TO_TRADE')).status, 200);
+  assert.equal((await mark(c, 'INCOMPLETE', 'Send the trade screenshot')).status, 200);
+  assert.equal((await m.c.call('DELETE', `/api/campaigns/reports/${c}`)).status, 200);
+});
+
 test('CAMPAIGN LOGO: the admin uploads a logo for a campaign; it shows to members and goes away with the campaign', async () => {
   const camp = (await admin.call('POST', '/api/admin/campaigns', { title: 'Logo campaign', description: '', reward: 10, url: 'https://example.com/l', videoUrl: '', needsProof: false, isDemat: false, isActive: true })).json.data;
   assert.equal(camp.logoUrl, null);

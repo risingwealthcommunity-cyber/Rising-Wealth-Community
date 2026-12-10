@@ -11,7 +11,7 @@ interface Report {
   id: string;
   holderName: string;
   mobile: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'INCOMPLETE' | 'MISSING' | 'ALREADY_EXISTING';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'INCOMPLETE' | 'MISSING' | 'ALREADY_EXISTING' | 'READY_TO_TRADE';
   note: string | null;
   createdAt: string;
   hasFile?: boolean;
@@ -187,6 +187,7 @@ export default function ReportsPage() {
                   </small>
                   {r.status === 'INCOMPLETE' && <small className="muted">The team needs more: fix the report with Edit and it goes back for review.</small>}
                   {r.status === 'MISSING' && <small className="muted">We could not find this account.</small>}
+                  {r.status === 'READY_TO_TRADE' && <small className="muted">Your account is cleared for the first trade. Make the trade; the team then checks the report and pays the reward.</small>}
                   {r.status === 'ALREADY_EXISTING' && <small className="muted">This account was already registered before.</small>}
                   {r.note && r.status !== 'APPROVED' && r.status !== 'PENDING' && <small className="muted">Reason: {r.note}</small>}
                 </div>
