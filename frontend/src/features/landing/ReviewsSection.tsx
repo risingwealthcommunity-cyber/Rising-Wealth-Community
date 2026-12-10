@@ -6,7 +6,7 @@ import { initials } from './initials';
 
 /**
  * Member reviews as screenshots. Only reviews that have a screenshot are shown, and the
- * whole section is hidden when there are none. With four or more it scrolls sideways on
+ * whole section is hidden when there are none. With two or more it scrolls sideways on
  * its own (pausing on hover); clicking a card opens the screenshot full size.
  */
 export default function ReviewsSection({ reviews, assets }: { reviews: Review[] | null; assets: SiteAssets }) {
@@ -16,8 +16,12 @@ export default function ReviewsSection({ reviews, assets }: { reviews: Review[] 
   const shown = (reviews ?? []).filter((r) => r.id && assets[`review-${r.id}`]);
   if (shown.length === 0) return null;
 
-  const scrolling = shown.length >= 4;
-  const loop = scrolling ? [...shown, ...shown] : shown;
+  // two or more stories slide side by side without stopping (one story just stands there). The list is repeated until one round is
+  // wider than any screen, then shown twice so the loop has no gap; each round takes a few seconds per card.
+  const scrolling = shown.length >= 2;
+  const round = scrolling ? Array.from({ length: Math.ceil(8 / shown.length) }, () => shown).flat() : shown;
+  const loop = scrolling ? [...round, ...round] : shown;
+  const roundSeconds = Math.max(30, round.length * 7);
 
   return (
     <section className="lp-section lp-reviews-wrap" id="reviews">
@@ -25,10 +29,10 @@ export default function ReviewsSection({ reviews, assets }: { reviews: Review[] 
       <p className="lp-section-sub">{t('reviews.sub')}</p>
 
       <div className={`lp-reviews ${scrolling ? 'is-scrolling' : ''}`}>
-        <div className="lp-reviews-track">
+        <div className="lp-reviews-track" style={scrolling ? { animationDuration: `${roundSeconds}s` } : undefined}>
           {loop.map((r, i) => {
             const src = assets[`review-${r.id}`].url;
-            const duplicate = scrolling && i >= shown.length;
+            const duplicate = scrolling && i >= shown.length; // only the first copy of each story is for screen readers and the keyboard
             return (
               <button
                 type="button"
