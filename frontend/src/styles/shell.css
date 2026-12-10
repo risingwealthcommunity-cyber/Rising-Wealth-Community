@@ -855,3 +855,10 @@ label.narrow { max-width: 360px; }
   table.ladder-swipe th, table.ladder-swipe td { width: 20%; overflow-wrap: anywhere; padding-left: 6px; padding-right: 6px; font-size: 0.8rem; }
   table.ladder-swipe td:nth-child(3) { white-space: nowrap; letter-spacing: -0.02em; }
 }
+
+/* People who use a larger text size (phone setting) or zoom the browser: nothing should be cut off or run over its box */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.shell-main, .card, .level, .dash-stat, .direct-row, .board-row, .campaign { min-width: 0; }
+.card, .level, .alert, .direct-row, .campaign { overflow-wrap: break-word; }
+h1, h2, h3 { overflow-wrap: break-word; }
+.btn { white-space: normal; text-align: center; }

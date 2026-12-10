@@ -73,6 +73,7 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .lp-hero h1 {
   margin: 0; display: flex; flex-direction: column; font-family: 'Unbounded', sans-serif; font-weight: 900; text-transform: uppercase;
   font-size: clamp(2.1rem, 6.4vw, 6.6rem); line-height: 0.95; letter-spacing: -0.04em; color: var(--lp-text);
+  max-width: 100%; overflow-wrap: anywhere; /* a very large text size (phone setting or browser zoom) wraps the long word instead of cutting it off */
 }
 /* Stroke is painted under an opaque fill, hiding the font's internal overlapping contours. */
 .lp-hero h1 .outline { color: var(--lp-bg); -webkit-text-stroke: 3px rgba(11, 16, 12, 0.75); paint-order: stroke fill; }
@@ -144,11 +145,12 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
   .lp-sub { font-size: 1rem; max-width: 100%; }
   .lp-hint { display: none; }
   .lp-nav { padding: 16px; }
-  .lp-nav { gap: 8px; }
+  .lp-nav { gap: 8px; flex-wrap: wrap; row-gap: 10px; } /* with large text the buttons drop to a second line instead of sitting on the name */
   .lp-nav-right { gap: 4px; flex: none; }
   .lp-login { font-size: 0.68rem; padding: 10px 6px; }
   .lp-nav .lp-cta.small { padding: 10px 14px; font-size: 0.68rem; white-space: nowrap; }
-  .lp-logo { gap: 8px; min-width: 0; }
+  .lp-logo { gap: 8px; min-width: 0; flex: 1 1 150px; }
+  .lp-logo-text { min-width: 0; overflow-wrap: anywhere; }
   .lp-logo-img { width: 44px; height: 44px; border-radius: 12px; }
   .lp-logo-text { font-size: 0.8rem; }
   .lp-logo-text small { letter-spacing: 0.2em; font-size: 0.56rem; }
@@ -275,3 +277,10 @@ html.lp-no-scrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .lp-faq-list summary::after { content: '+'; color: var(--lp-muted); font-weight: 400; transition: transform 0.2s; }
 .lp-faq-list details[open] summary::after { transform: rotate(45deg); }
 .lp-faq-list p { margin: 0 0 14px; color: var(--lp-muted); line-height: 1.6; }
+
+/* very large text or zoom: long words wrap, and nothing in a section can be wider than the screen */
+.lp-section h2, .lp-section h3 { overflow-wrap: anywhere; }
+.lp-section p { overflow-wrap: break-word; }
+.lp-about, .lp-about-copy, .lp-about-media, .lp-contact-grid, .lp-form, .lp-form label, .lp-cta-banner { min-width: 0; max-width: 100%; }
+.lp-form input, .lp-form textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+@media (max-width: 899px) { .lp-about-grid { grid-template-columns: minmax(0, 1fr); } }
