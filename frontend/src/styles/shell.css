@@ -881,3 +881,10 @@ h1, h2, h3 { overflow-wrap: break-word; }
 .lesson-desc { white-space: pre-line; overflow-wrap: anywhere; }
 @keyframes topic-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .topic-card, .topic-section { animation: none; } }
+
+/* Package filter tabs (Users page) */
+.pkg-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.pkg-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line, rgba(255,255,255,.14)); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.pkg-tab span { font-size: .8em; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.1); }
+.pkg-tab.on { background: var(--gold, #d4a93c); color: #111; border-color: transparent; }
+.pkg-tab.on span { background: rgba(0,0,0,.15); }

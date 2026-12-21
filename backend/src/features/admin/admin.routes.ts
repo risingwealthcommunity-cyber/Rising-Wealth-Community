@@ -98,8 +98,10 @@ router.get('/members', async (req: Request, res: Response) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
   const page = Math.min(100_000, Math.max(1, Math.floor(Number(req.query.page)) || 1));
   const pageSize = 25;
+  const pkg = typeof req.query.package === 'string' && ['TRAINEE', 'PRO', 'ELITE'].includes(req.query.package) ? (req.query.package as 'TRAINEE' | 'PRO' | 'ELITE') : null;
   const where: Prisma.UserWhereInput = {
     role: 'USER',
+    ...(pkg ? { package: pkg } : {}),
     ...(q
       ? {
           OR: [
@@ -111,7 +113,7 @@ router.get('/members', async (req: Request, res: Response) => {
         }
       : {})
   };
-  const [items, total, tEarned, tPaid, tWallet, tActivation] = await Promise.all([
+  const [items, total, tEarned, tPaid, tWallet, tActivation, byPackage] = await Promise.all([
     prisma.user.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -127,8 +129,11 @@ router.get('/members', async (req: Request, res: Response) => {
     prisma.ledgerEntry.aggregate({ where: { OR: [{ amount: { gt: 0 } }, { type: 'ADMIN_DEDUCTION' }], type: { not: 'COMPANY_FUND' }, user: { role: 'USER' } }, _sum: { amount: true } }),
     prisma.ledgerEntry.aggregate({ where: { type: 'WITHDRAWAL', user: { role: 'USER' } }, _sum: { amount: true } }),
     prisma.user.aggregate({ where: { role: 'USER' }, _sum: { walletBalance: true } }),
-    prisma.user.aggregate({ where: { role: 'USER' }, _sum: { activationBalance: true } })
+    prisma.user.aggregate({ where: { role: 'USER' }, _sum: { activationBalance: true } }),
+    prisma.user.groupBy({ by: ['package'], where: { role: 'USER' }, _count: { _all: true } })
   ]);
+  const counts = { TRAINEE: 0, PRO: 0, ELITE: 0 };
+  for (const r of byPackage) counts[r.package as keyof typeof counts] = r._count._all;
   const ids = items.map((i) => i.id);
   const [earnedRows, paidRows] = await Promise.all([
     prisma.ledgerEntry.groupBy({ by: ['userId'], where: { userId: { in: ids }, OR: [{ amount: { gt: 0 } }, { type: 'ADMIN_DEDUCTION' }], type: { not: 'COMPANY_FUND' } }, _sum: { amount: true } }),
@@ -143,6 +148,7 @@ router.get('/members', async (req: Request, res: Response) => {
       page,
       pageSize,
       total,
+      counts,
       totals: { earned: money(tEarned._sum.amount), paid: money(Math.abs(Number(tPaid._sum.amount ?? 0))), pending: money(tWallet._sum.walletBalance), activation: money(tActivation._sum.activationBalance) },
       items: items.map((u) => ({
         ...u,

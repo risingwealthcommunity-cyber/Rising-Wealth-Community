@@ -2867,6 +2867,13 @@ test('USER INCOME MANAGEMENT: per-member earned / paid / pending, platform total
   assert.deepEqual(Object.keys(all.totals).sort(), ['activation', 'earned', 'paid', 'pending']);
   assert.ok(all.totals.earned >= found.earned && all.totals.pending >= wallet);
   assert.equal(JSON.stringify(all).includes('Hash'), false);
+  // package filter: each tab lists only that package, and the counts add up
+  const byPkg = async (k: string) => (await admin.call('GET', `/api/admin/members?package=${k}`)).json.data;
+  const [tr, pr, el] = [await byPkg('TRAINEE'), await byPkg('PRO'), await byPkg('ELITE')];
+  assert.ok(tr.items.every((m: any) => m.package === 'TRAINEE') && pr.items.every((m: any) => m.package === 'PRO') && el.items.every((m: any) => m.package === 'ELITE'));
+  assert.equal(tr.total + pr.total + el.total, all.total, 'the three packages make up everyone');
+  assert.deepEqual(all.counts, { TRAINEE: tr.total, PRO: pr.total, ELITE: el.total });
+  assert.equal((await byPkg('NOPE')).total, all.total, 'an unknown package is ignored');
 
   // paying: part of the wallet, with a transaction ID and a real screenshot
   const pay = (id: string, body: object) => admin.call('POST', `/api/admin/members/${id}/pay`, body);

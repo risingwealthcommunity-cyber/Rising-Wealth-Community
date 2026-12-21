@@ -30,6 +30,7 @@ interface Page {
   page: number;
   pageSize: number;
   total: number;
+  counts: { TRAINEE: number; PRO: number; ELITE: number };
   totals: { earned: number; paid: number; pending: number; activation: number };
   items: Member[];
 }
@@ -328,6 +329,7 @@ export default function AdminMembersPage() {
   const [q, setQ] = useState('');
   const [typed, setTyped] = useState('');
   const [page, setPage] = useState(1);
+  const [pkg, setPkg] = useState<'' | 'TRAINEE' | 'PRO' | 'ELITE'>('');
   const [data, setData] = useState<Page | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
   const [upgrading, setUpgrading] = useState<string | null>(null);
@@ -335,10 +337,10 @@ export default function AdminMembersPage() {
   const act = useRun();
 
   const load = useCallback(() => {
-    api<Page>(`/admin/members?page=${page}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+    api<Page>(`/admin/members?page=${page}${pkg ? `&package=${pkg}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
       .then((r) => setData(r.data ?? null))
       .catch(() => setData(null));
-  }, [page, q]);
+  }, [page, q, pkg]);
   useEffect(load, [load]);
 
   const block = (m: Member) => {
@@ -397,6 +399,24 @@ export default function AdminMembersPage() {
             <p className="muted">View all users, manage their payouts, and administer accounts. Deleting a user is permanent and cannot be undone.</p>
           </div>
           <span className="muted">{data ? `${data.total} member${data.total === 1 ? '' : 's'}` : 'Loading...'}</span>
+        </div>
+        <div className="pkg-tabs" role="tablist" aria-label="Filter by package">
+          {([['', 'All'], ['TRAINEE', 'Trainee'], ['PRO', 'Pro'], ['ELITE', 'Elite']] as const).map(([k, t]) => (
+            <button
+              key={k || 'all'}
+              type="button"
+              role="tab"
+              aria-selected={pkg === k}
+              className={`pkg-tab ${pkg === k ? 'on' : ''}`}
+              onClick={() => {
+                setPkg(k);
+                setPage(1);
+              }}
+            >
+              {t}
+              {data && <span>{k ? data.counts[k] : data.counts.TRAINEE + data.counts.PRO + data.counts.ELITE}</span>}
+            </button>
+          ))}
         </div>
         <form
           className="rep-tools"
