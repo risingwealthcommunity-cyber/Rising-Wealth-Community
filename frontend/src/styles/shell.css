@@ -865,3 +865,19 @@ h1, h2, h3 { overflow-wrap: break-word; }
 
 /* a trade-campaign report that is cleared for its first trade */
 .badge.ready_to_trade { background: #dbeafe; color: #1d4ed8; }
+
+/* Training Library: topics (a group of modules) */
+.topic-overview { display: grid; gap: 14px; margin-top: 8px; }
+.topic-overview h2 { margin: 0; font-size: 1.15rem; }
+.topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.topic-card { display: grid; gap: 6px; justify-items: start; padding: 16px 18px; border: 1px solid var(--border); border-radius: 18px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: var(--text); animation: topic-in 0.5s ease both; animation-delay: calc(var(--i, 0) * 70ms); transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s; }
+.topic-card:hover { transform: translateY(-4px); border-color: #8b94a3; box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12); }
+.topic-card b { font-size: 1rem; overflow-wrap: anywhere; }
+.topic-card small { color: var(--muted); }
+.topic-no, .topic-index { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 12px; background: #0d1117; color: #fff; font: 900 0.8rem 'Unbounded', sans-serif; }
+.topic-index { margin-right: 10px; vertical-align: middle; height: 32px; min-width: 32px; font-size: 0.72rem; }
+.topic-section { scroll-margin-top: 96px; animation: topic-in 0.5s ease both; }
+.lesson-module { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(13, 17, 23, 0.82); color: #fff; font: 700 0.66rem 'Space Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+.lesson-desc { white-space: pre-line; overflow-wrap: anywhere; }
+@keyframes topic-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .topic-card, .topic-section { animation: none; } }

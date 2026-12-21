@@ -111,7 +111,7 @@ router.get('/members', async (req: Request, res: Response) => {
         }
       : {})
   };
-  const [items, total, tEarned, tPaid, tWallet] = await Promise.all([
+  const [items, total, tEarned, tPaid, tWallet, tActivation] = await Promise.all([
     prisma.user.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -126,7 +126,8 @@ router.get('/members', async (req: Request, res: Response) => {
     prisma.user.count({ where }),
     prisma.ledgerEntry.aggregate({ where: { OR: [{ amount: { gt: 0 } }, { type: 'ADMIN_DEDUCTION' }], type: { not: 'COMPANY_FUND' }, user: { role: 'USER' } }, _sum: { amount: true } }),
     prisma.ledgerEntry.aggregate({ where: { type: 'WITHDRAWAL', user: { role: 'USER' } }, _sum: { amount: true } }),
-    prisma.user.aggregate({ where: { role: 'USER' }, _sum: { walletBalance: true } })
+    prisma.user.aggregate({ where: { role: 'USER' }, _sum: { walletBalance: true } }),
+    prisma.user.aggregate({ where: { role: 'USER' }, _sum: { activationBalance: true } })
   ]);
   const ids = items.map((i) => i.id);
   const [earnedRows, paidRows] = await Promise.all([
@@ -142,14 +143,15 @@ router.get('/members', async (req: Request, res: Response) => {
       page,
       pageSize,
       total,
-      totals: { earned: money(tEarned._sum.amount), paid: money(Math.abs(Number(tPaid._sum.amount ?? 0))), pending: money(tWallet._sum.walletBalance) },
+      totals: { earned: money(tEarned._sum.amount), paid: money(Math.abs(Number(tPaid._sum.amount ?? 0))), pending: money(tWallet._sum.walletBalance), activation: money(tActivation._sum.activationBalance) },
       items: items.map((u) => ({
         ...u,
         walletBalance: u.walletBalance.toFixed(2),
         activationBalance: u.activationBalance.toFixed(2),
         earned: money(earned.get(u.id)),
         paid: money(paid.get(u.id)),
-        pending: money(u.walletBalance)
+        pending: money(u.walletBalance),
+        activation: money(u.activationBalance)
       }))
     }
   });

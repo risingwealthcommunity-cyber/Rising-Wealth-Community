@@ -1839,7 +1839,18 @@ test('TRAINING: members read lessons, only admins write them, and only https lin
   assert.equal((await admin.call('PUT', '/api/site/content/training', { items: [lesson] })).status, 200);
   const got = await m.c.call('GET', '/api/site/training');
   assert.equal(got.status, 200);
-  assert.deepEqual(got.json.data.items, [{ ...lesson, tier: 'TRAINEE', unlocked: true }]);
+  assert.deepEqual(got.json.data.items, [{ ...lesson, topic: '', tier: 'TRAINEE', unlocked: true }]);
+
+  // topics: modules are grouped by the topic the admin gave them; the note keeps its line breaks; a topic can hold any number of modules
+  const mod = (topic: string, n: number) => ({ title: `${topic} module ${n}`, topic, description: 'First line\n\nSecond line after a blank line', url: `https://example.com/${n}`, tier: 'TRAINEE' });
+  const topicItems = [mod('Digital Marketing', 1), mod('Digital Marketing', 2), mod('Digital Marketing', 3), mod('Stock Market', 1), mod('Stock Market', 2)];
+  assert.equal((await admin.call('PUT', '/api/site/content/training', { items: topicItems })).status, 200);
+  const grouped = (await m.c.call('GET', '/api/site/training')).json.data.items as any[];
+  assert.deepEqual(grouped.map((i) => i.topic), ['Digital Marketing', 'Digital Marketing', 'Digital Marketing', 'Stock Market', 'Stock Market']);
+  assert.equal(grouped[0].description, 'First line\n\nSecond line after a blank line', 'line breaks of the note are kept');
+  assert.equal((await admin.call('PUT', '/api/site/content/training', { items: [{ ...lesson, topic: 'x'.repeat(61) }] })).status, 400, 'topic name length');
+  assert.equal((await admin.call('PUT', '/api/site/content/training', { items: Array.from({ length: 80 }, (_, i) => mod('Big topic', i + 1)) })).status, 200, 'more than 50 modules are fine now');
+  assert.equal((await admin.call('PUT', '/api/site/content/training', { items: [lesson] })).status, 200);
 
   // package tiers: the link of a locked lesson never reaches the member; upgrading unlocks it; admins see everything
   const pro = { title: 'Pro lesson', description: '', url: 'https://example.com/pro-secret', tier: 'PRO' };
@@ -2228,6 +2239,13 @@ test('ADMIN: overview and member list are admin-only, and switching a member off
   assert.equal(found.total, 1);
   assert.equal(found.items[0].email, m.email);
   const byCode = (await admin.call('GET', `/api/admin/members?q=${row.referralCode.toLowerCase()}`)).json.data;
+  assert.equal(typeof found.items[0].activation, 'number', 'the activation wallet is listed for every member');
+  assert.equal(typeof found.totals.activation, 'number');
+  await prisma.user.update({ where: { id: row.id }, data: { activationBalance: 1234.5 } });
+  const funded = (await admin.call('GET', `/api/admin/members?q=${encodeURIComponent('mny_ad_one')}`)).json.data;
+  assert.equal(funded.items[0].activation, 1234.5);
+  assert.ok(funded.totals.activation >= 1234.5, 'and counted in the total');
+  await prisma.user.update({ where: { id: row.id }, data: { activationBalance: 0 } });
   assert.equal(byCode.items[0]?.email, m.email, 'search by Affiliate ID');
   const raw = JSON.stringify(found);
   for (const secret of ['passwordHash', 'txnPasswordHash', 'refreshTokenHash', 'Hash']) assert.equal(raw.includes(secret), false, `no ${secret} in the list`);
@@ -2846,7 +2864,7 @@ test('USER INCOME MANAGEMENT: per-member earned / paid / pending, platform total
   assert.equal(found.paid, 0);
 
   const all = await list('');
-  assert.deepEqual(Object.keys(all.totals).sort(), ['earned', 'paid', 'pending']);
+  assert.deepEqual(Object.keys(all.totals).sort(), ['activation', 'earned', 'paid', 'pending']);
   assert.ok(all.totals.earned >= found.earned && all.totals.pending >= wallet);
   assert.equal(JSON.stringify(all).includes('Hash'), false);
 

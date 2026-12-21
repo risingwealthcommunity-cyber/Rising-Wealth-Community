@@ -22,13 +22,15 @@ interface Member {
   earned: number;
   paid: number;
   pending: number;
+  /** The member's activation wallet (money added by add-fund, used to buy a package). */
+  activation: number;
   sponsor: { name: string; referralCode: string } | null;
 }
 interface Page {
   page: number;
   pageSize: number;
   total: number;
-  totals: { earned: number; paid: number; pending: number };
+  totals: { earned: number; paid: number; pending: number; activation: number };
   items: Member[];
 }
 
@@ -379,6 +381,11 @@ export default function AdminMembersPage() {
           <strong>{data ? inr(data.totals.paid) : '...'}</strong>
           <em>already paid to members</em>
         </div>
+        <div className="level">
+          <small>Total in activation wallets</small>
+          <strong>{data ? inr(data.totals.activation) : '...'}</strong>
+          <em>fund members added to buy a package</em>
+        </div>
       </div>
 
       <UpgradeRequests onChanged={load} />
@@ -414,6 +421,7 @@ export default function AdminMembersPage() {
                   <th className="num">Total earned</th>
                   <th className="num">Total paid</th>
                   <th className="num">Pending</th>
+                  <th className="num">Activation fund</th>
                   <th>Package</th>
                   <th>Joined</th>
                   <th className="center">Actions</th>
@@ -435,6 +443,7 @@ export default function AdminMembersPage() {
                       <td className="num">{inr(m.earned)}</td>
                       <td className="num green">{inr(m.paid)}</td>
                       <td className="num orange">{inr(m.pending)}</td>
+                      <td className="num">{inr(m.activation)}</td>
                       <td>
                         {label(m.package)}
                         {m.rank !== 'NONE' && <small className="muted">{label(m.rank)}</small>}
@@ -495,6 +504,9 @@ export default function AdminMembersPage() {
                   </td>
                   <td className="num">
                     <b>{inr(data.totals.pending)}</b>
+                  </td>
+                  <td className="num">
+                    <b>{inr(data.totals.activation)}</b>
                   </td>
                   <td colSpan={3} />
                 </tr>

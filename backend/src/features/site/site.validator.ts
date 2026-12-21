@@ -35,13 +35,15 @@ export const trainingSchema = z.object({
     .array(
       z.object({
         title: text(80, 1),
-        description: text(300),
+        /** The topic (a group of modules) this lesson belongs to, for example "Digital Marketing". Empty = General. */
+        topic: text(60).default(''),
+        description: text(600),
         url: httpsUrl.refine((v) => v !== '', 'Add a link starting with https://'),
         /** The lowest package that can open this lesson. TRAINEE = everyone. */
         tier: z.enum(['TRAINEE', 'PRO', 'ELITE']).default('TRAINEE')
       })
     )
-    .max(50, 'At most 50 lessons')
+    .max(300, 'At most 300 lessons')
 });
 
 export const paymentSchema = z.object({
