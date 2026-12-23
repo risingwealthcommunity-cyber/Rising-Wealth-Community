@@ -78,6 +78,11 @@ export default function SiteFooter({ contact, hasTeam, hasCertificate }: Props) 
       <div className="lp-footer-bottom">
         <span>
           {'©'} {new Date().getFullYear()} Rising Wealth Community. All rights reserved.
+          {' · '}
+          Built by{' '}
+          <a href="https://altmediia.netlify.app/" target="_blank" rel="noopener noreferrer">
+            Altmediia
+          </a>
         </span>
         {socials.length > 0 && (
           <div className="lp-socials">

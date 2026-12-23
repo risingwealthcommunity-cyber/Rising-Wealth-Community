@@ -60,6 +60,11 @@ export default function MemberFooter() {
       )}
       <span>
         {'©'} {new Date().getFullYear()} Rising Wealth Community. All rights reserved.
+        {' · '}
+        Built by{' '}
+        <a href="https://altmediia.netlify.app/" target="_blank" rel="noopener noreferrer">
+          Altmediia
+        </a>
       </span>
     </footer>
   );
