@@ -60,6 +60,7 @@ const csvCell = (v: string | number) => {
 export default function AdminReports() {
   const [status, setStatus] = useState('PENDING');
   const [campaignId, setCampaignId] = useState('');
+  const [range, setRange] = useState('all');
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Report[] | null>(null);
@@ -73,10 +74,10 @@ export default function AdminReports() {
   }, []);
 
   const load = useCallback(() => {
-    const qs = `status=${status}${campaignId ? `&campaignId=${campaignId}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+    const qs = `status=${status}${campaignId ? `&campaignId=${campaignId}` : ''}${range !== 'all' ? `&range=${range}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
     setPicked(new Set());
     api<{ items: Report[] }>(`/admin/reports?${qs}`).then((r) => setItems(r.data?.items ?? [])).catch(() => setItems([]));
-  }, [status, campaignId, q]);
+  }, [status, campaignId, range, q]);
   useEffect(load, [load]);
 
   const rows = useMemo(() => {
@@ -148,6 +149,13 @@ export default function AdminReports() {
 
   return (
     <div className="card">
+      <div className="dash-tabs" role="group" aria-label="Time span">
+        {([['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All time']] as const).map(([k, name]) => (
+          <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)}>
+            {name}
+          </button>
+        ))}
+      </div>
       <form
         className="rep-tools"
         onSubmit={(e) => {

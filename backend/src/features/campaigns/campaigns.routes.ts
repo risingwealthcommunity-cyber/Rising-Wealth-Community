@@ -252,14 +252,19 @@ campaignAdminRoutes.delete('/campaigns/:id', async (req: Request, res: Response)
 const STATES = ['PENDING', 'APPROVED', 'REJECTED', 'INCOMPLETE', 'MISSING', 'ALREADY_EXISTING', 'READY_TO_TRADE'] as const;
 const statusOf = (v: unknown) => z.enum(STATES).catch('PENDING').parse(v);
 
-/** ?status= a state or ALL, ?campaignId=, ?q= (member, account holder, mobile or Affiliate ID). Newest first. */
+/** The start of an Indian calendar day, `daysBack` days before today (0 = today). */
+const istDayStart = (daysBack: number) => new Date(Math.floor((Date.now() + 19_800_000) / 86_400_000) * 86_400_000 - 19_800_000 - daysBack * 86_400_000);
+
+/** ?status= a state or ALL, ?campaignId=, ?range= 1 (today) | 7 | 30 | 90 | all (by the day sent, Indian time), ?q= (member, account holder, mobile or Affiliate ID). Newest first. */
 campaignAdminRoutes.get('/reports', async (req: Request, res: Response) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
   const campaignId = typeof req.query.campaignId === 'string' && /^[0-9a-f-]{36}$/i.test(req.query.campaignId) ? req.query.campaignId : undefined;
+  const span = [1, 7, 30, 90].find((d) => String(d) === String(req.query.range));
   const items = await prisma.campaignReport.findMany({
     where: {
       ...(req.query.status === 'ALL' ? {} : { status: statusOf(req.query.status) }),
       ...(campaignId ? { campaignId } : {}),
+      ...(span ? { createdAt: { gte: istDayStart(span - 1) } } : {}),
       ...(q
         ? {
             OR: [

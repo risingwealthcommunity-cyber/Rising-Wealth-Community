@@ -480,11 +480,11 @@ const money = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
 
 /**
  * The platform money picture by Indian day: package sales, income credited to members (per type), what the company fund
- * got, and withdrawals paid out. ?range=7 | 30 | 90 | all (default 30).
+ * got, and withdrawals paid out. ?range=1 (today) | 7 | 30 | 90 | all (default 30).
  */
 router.get('/income', async (req: Request, res: Response) => {
   const raw = String(req.query.range ?? '30');
-  const days = raw === 'all' ? null : [7, 30, 90].includes(Number(raw)) ? Number(raw) : 30;
+  const days = raw === 'all' ? null : [1, 7, 30, 90].includes(Number(raw)) ? Number(raw) : 30;
   const startOfToday = Math.floor((Date.now() + IST_MS) / DAY_MS) * DAY_MS - IST_MS;
   const from = days === null ? new Date(0) : new Date(startOfToday - (days - 1) * DAY_MS);
 

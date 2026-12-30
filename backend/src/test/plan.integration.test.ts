@@ -2591,6 +2591,15 @@ test('REPORT ACTIONS: reject, incomplete, missing and already-existing; incomple
   assert.ok(!Number.isNaN(Date.parse(row.createdAt)), 'the date the report was submitted');
   assert.ok(row.processedAt, 'and when it was decided');
   assert.equal(row.user.email, m.email);
+
+  // time span: reports sent just now are in today / 7 / 30 / 90 / all, and an unknown span is ignored
+  for (const r of ['1', '7', '30', '90', 'all']) assert.equal((await list(`status=ALL&campaignId=${camp.id}&range=${r}`)).length, 4, `range ${r}`);
+  assert.equal((await list(`status=ALL&campaignId=${camp.id}&range=banana`)).length, 4);
+  const old = (await list(`status=ALL&campaignId=${camp.id}`))[0];
+  await prisma.campaignReport.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 10 * 86_400_000) } });
+  assert.equal((await list(`status=ALL&campaignId=${camp.id}&range=7`)).length, 3, 'a report sent 10 days ago leaves the last-7-days view');
+  assert.equal((await list(`status=ALL&campaignId=${camp.id}&range=30`)).length, 4, 'but stays in the last 30 days');
+  assert.equal((await admin.call('GET', '/api/admin/income?range=1')).json.data.range, '1', 'income summary has Today');
 });
 
 test('REPORT DELETE AND DUPLICATES: any report except an approved one can be deleted, and one mobile number holds one report per campaign', async () => {
