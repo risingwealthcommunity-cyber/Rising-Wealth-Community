@@ -140,9 +140,19 @@ export default function AdminCampaigns() {
     );
 
   const remove = (c: Camp) => {
-    if (!window.confirm(`Delete "${c.title}"? A campaign that already has reports is switched off instead.`)) return;
+    if (!window.confirm(`Delete "${c.title}"? If it already has reports they are kept, and each is still paid the amount it was sent with.`)) return;
     void act.run(async () => {
       const r = await api(`/admin/campaigns/${c.id}`, { method: 'DELETE' });
+      if (editId === c.id) reset();
+      load();
+      return r;
+    });
+  };
+
+  const hide = (c: Camp) => {
+    if (!window.confirm(`Remove "${c.title}" from this list? Members stop seeing it. Its reports are kept and are still paid the amount they were sent with.`)) return;
+    void act.run(async () => {
+      const r = await api(`/admin/campaigns/${c.id}/remove`, { method: 'POST' });
       if (editId === c.id) reset();
       load();
       return r;
@@ -292,6 +302,11 @@ export default function AdminCampaigns() {
               <button className="btn ghost" type="button" onClick={() => edit(c)}>
                 Edit
               </button>
+              {!c.isActive && (
+                <button className="btn ghost" type="button" onClick={() => hide(c)} title="Take this expired campaign off the list">
+                  Remove
+                </button>
+              )}
               <button className="btn bad" type="button" onClick={() => remove(c)}>
                 Delete
               </button>

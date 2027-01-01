@@ -2635,6 +2635,41 @@ test('REPORT DELETE AND DUPLICATES: any report except an approved one can be del
   assert.equal((await send(other, c1, '9400000099')).status, 409, 'and it keeps blocking duplicates');
 });
 
+test('CAMPAIGN REMOVE: a report keeps the payout it was sent with, and a removed campaign disappears but its reports are still paid', async () => {
+  const m = await signup('RWCROOT', 'RIGHT', 'mny_rm_one');
+  const body = (title: string, reward: number) => ({ title, description: '', reward, url: 'https://example.com/a', videoUrl: '', needsProof: true, isDemat: false, isActive: true });
+  const camp = (await admin.call('POST', '/api/admin/campaigns', body('Month one', 300))).json.data;
+  const send = async (mobile: string) => (await m.c.call('POST', '/api/campaigns/reports', { campaignId: camp.id, holderName: 'Holder', mobile, fileName: 'p.png', fileData: REPORT_PNG })).json.data.id as string;
+  const [r1, r2] = [await send('9600000001'), await send('9600000002')];
+
+  // the campaign payout changes afterwards: the reports already sent keep 300
+  assert.equal((await admin.call('PUT', `/api/admin/campaigns/${camp.id}`, body('Month one', 50))).status, 200);
+  const shown = ((await admin.call('GET', `/api/admin/reports?campaignId=${camp.id}`)).json.data.items as any[]).map((r) => r.campaign.reward);
+  assert.deepEqual(shown, [300, 300], 'the list shows the saved payout');
+  const late = await send('9600000003');
+  const w0 = (await walletOf(m.c)).totalEarned;
+  assert.equal((await admin.call('POST', `/api/admin/reports/${r1}/approve`)).status, 200);
+  assert.equal(rupees((await walletOf(m.c)).totalEarned - w0), 300, 'approving pays the saved 300, not the new 50');
+
+  // remove: gone from the admin list and from members, the reports stay and are still paid as saved
+  assert.equal((await admin.call('POST', `/api/admin/campaigns/${camp.id}/remove`)).status, 200);
+  assert.ok(!((await admin.call('GET', '/api/admin/campaigns')).json.data.items as any[]).some((c) => c.id === camp.id), 'hidden from the admin list');
+  assert.ok(((await admin.call('GET', '/api/admin/campaigns?include=removed')).json.data.items as any[]).some((c) => c.id === camp.id), 'but the Reports filter still has it');
+  assert.ok(!((await m.c.call('GET', '/api/campaigns')).json.data.items as any[]).some((c) => c.id === camp.id), 'hidden from members');
+  assert.equal((await m.c.call('POST', '/api/campaigns/reports', { campaignId: camp.id, holderName: 'Holder', mobile: '9600000009', fileName: 'p.png', fileData: REPORT_PNG })).status, 404, 'no new reports');
+  const w1 = (await walletOf(m.c)).totalEarned;
+  assert.equal((await admin.call('POST', `/api/admin/reports/${r2}/approve`)).status, 200, 'a report of a removed campaign can still be approved');
+  assert.equal(rupees((await walletOf(m.c)).totalEarned - w1), 300);
+  assert.equal(((await m.c.call('GET', '/api/campaigns/reports')).json.data.items as any[]).find((r) => r.id === late).campaign.title, 'Month one', 'the member still sees its name');
+
+  // deleting a campaign that has reports does the same; one without reports is really deleted
+  const two = (await admin.call('POST', '/api/admin/campaigns', body('Month two', 100))).json.data;
+  await m.c.call('POST', '/api/campaigns/reports', { campaignId: two.id, holderName: 'Holder', mobile: '9600000011', fileName: 'p.png', fileData: REPORT_PNG });
+  assert.equal((await admin.call('DELETE', `/api/admin/campaigns/${two.id}`)).status, 200);
+  assert.ok(!((await admin.call('GET', '/api/admin/campaigns')).json.data.items as any[]).some((c) => c.id === two.id));
+  assert.equal((await admin.call('GET', `/api/admin/reports?campaignId=${two.id}`)).json.data.items.length, 1, 'its report is kept');
+});
+
 test('TRADE CAMPAIGN: Ready to trade pays nothing and clears the account; the report is approved or rejected after the trade', async () => {
   const m = await signup('RWCROOT', 'RIGHT', 'mny_tr_one');
   const mk = async (title: string, isTrade: boolean) => (await admin.call('POST', '/api/admin/campaigns', { title, description: '', reward: 200, url: 'https://example.com/t', videoUrl: '', needsProof: true, isDemat: false, isActive: true, isTrade })).json.data;

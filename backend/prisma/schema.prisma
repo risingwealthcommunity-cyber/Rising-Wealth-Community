@@ -417,6 +417,8 @@ model Campaign {
   expiredAt   DateTime?
   /// true = members can still send reports for this campaign even after it has expired.
   reportsOpen Boolean  @default(false)
+  /// Set when an admin removes the campaign: it is hidden from every list, but its reports stay and are still paid as saved on each report.
+  removedAt   DateTime?
   createdAt   DateTime @default(now())
 
   reports CampaignReport[]
@@ -436,6 +438,10 @@ model CampaignReport {
   fileData    Bytes?
   status      RequestStatus @default(PENDING)
   note        String?
+  /// The payout as it was when the report was sent. Approving pays this, so later edits or removal of the campaign change nothing. Empty on old reports (they use the campaign).
+  reward      Decimal?      @db.Decimal(14, 2)
+  isDemat     Boolean?
+  paysPassive Boolean?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   processedAt DateTime?

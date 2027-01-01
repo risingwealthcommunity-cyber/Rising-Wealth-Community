@@ -70,7 +70,7 @@ export default function AdminReports() {
   const act = useRun();
 
   useEffect(() => {
-    api<{ items: { id: string; title: string }[] }>('/admin/campaigns').then((r) => setCampaigns(r.data?.items ?? [])).catch(() => undefined);
+    api<{ items: { id: string; title: string }[] }>('/admin/campaigns?include=removed').then((r) => setCampaigns(r.data?.items ?? [])).catch(() => undefined);
   }, []);
 
   const load = useCallback(() => {

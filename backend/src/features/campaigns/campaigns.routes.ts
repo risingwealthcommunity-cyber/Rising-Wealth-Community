@@ -49,7 +49,7 @@ const publicCampaign = (c: { id: string; title: string; description: string; rew
 });
 
 campaignRoutes.get('/', requireAuth, async (_req: Request, res: Response) => {
-  const [items, logos] = await Promise.all([prisma.campaign.findMany({ where: { OR: [{ isActive: true }, { reportsOpen: true }, { isActive: false, expiredAt: { gte: new Date(Date.now() - 30 * 86_400_000) } }] }, orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }], take: 200 }), logoMap()]);
+  const [items, logos] = await Promise.all([prisma.campaign.findMany({ where: { removedAt: null, OR: [{ isActive: true }, { reportsOpen: true }, { isActive: false, expiredAt: { gte: new Date(Date.now() - 30 * 86_400_000) } }] }, orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }], take: 200 }), logoMap()]);
   res.json({ success: true, data: { items: items.map((c) => publicCampaign(c, logos.get(c.id))) } });
 });
 
@@ -65,7 +65,7 @@ campaignRoutes.get('/stats', requireAuth, async (req: Request, res: Response) =>
   res.json({ success: true, data: { total, approved, earnings: Math.max(0, Math.round((Number(earned._sum.amount ?? 0) - cuts) * 100) / 100) } });
 });
 
-const reportView = (r: { id: string; holderName: string; mobile: string; status: string; note: string | null; createdAt: Date; fileMime?: string | null; campaign: { id: string; title: string; reward: unknown; isTrade?: boolean } }) => ({
+const reportView = (r: { id: string; holderName: string; mobile: string; status: string; note: string | null; createdAt: Date; fileMime?: string | null; reward?: unknown; campaign: { id: string; title: string; reward: unknown; isTrade?: boolean } }) => ({
   id: r.id,
   holderName: r.holderName,
   mobile: r.mobile,
@@ -73,7 +73,7 @@ const reportView = (r: { id: string; holderName: string; mobile: string; status:
   note: r.note,
   createdAt: r.createdAt,
   hasFile: Boolean(r.fileMime),
-  campaign: { id: r.campaign.id, title: r.campaign.title, reward: Number(r.campaign.reward), isTrade: Boolean(r.campaign.isTrade) }
+  campaign: { id: r.campaign.id, title: r.campaign.title, reward: Number(r.reward ?? r.campaign.reward), isTrade: Boolean(r.campaign.isTrade) }
 });
 
 campaignRoutes.get('/reports', requireAuth, async (req: Request, res: Response) => {
@@ -81,7 +81,7 @@ campaignRoutes.get('/reports', requireAuth, async (req: Request, res: Response) 
     where: { userId: req.user!.id },
     orderBy: { createdAt: 'desc' },
     take: 200,
-    select: { id: true, holderName: true, mobile: true, status: true, note: true, createdAt: true, fileMime: true, campaign: { select: { id: true, title: true, reward: true, isTrade: true } } }
+    select: { id: true, holderName: true, mobile: true, status: true, note: true, createdAt: true, fileMime: true, reward: true, campaign: { select: { id: true, title: true, reward: true, isTrade: true } } }
   });
   res.json({ success: true, data: { items: items.map(reportView) } });
 });
@@ -90,7 +90,7 @@ const createSchema = z.object({ campaignId: z.string().uuid(), holderName: holde
 
 campaignRoutes.post('/reports', requireAuth, validateBody(createSchema), async (req: Request, res: Response) => {
   const body = req.body as z.infer<typeof createSchema>;
-  const campaign = await prisma.campaign.findFirst({ where: { id: body.campaignId, OR: [{ isActive: true }, { reportsOpen: true }] } });
+  const campaign = await prisma.campaign.findFirst({ where: { id: body.campaignId, removedAt: null, OR: [{ isActive: true }, { reportsOpen: true }] } });
   if (!campaign) throw new AppError('That campaign is not open for reports.', 404);
 
   const pending = await prisma.campaignReport.count({ where: { userId: req.user!.id, status: 'PENDING' } });
@@ -110,6 +110,9 @@ campaignRoutes.post('/reports', requireAuth, validateBody(createSchema), async (
         campaignId: campaign.id,
         holderName: body.holderName,
         mobile: body.mobile,
+        reward: campaign.reward,
+        isDemat: campaign.isDemat,
+        paysPassive: campaign.paysPassive,
         fileName: file ? body.fileName : null,
         fileMime: file ? file.mime : null,
         fileData: stored
@@ -202,8 +205,9 @@ const adminCampaign = (c: { id: string; title: string; description: string; rewa
   isTrade: c.isTrade
 });
 
-campaignAdminRoutes.get('/campaigns', async (_req: Request, res: Response) => {
-  const [items, logos] = await Promise.all([prisma.campaign.findMany({ orderBy: { createdAt: 'desc' } }), logoMap()]);
+/** Removed campaigns are hidden, except with ?include=removed (the Reports page filter still needs them). */
+campaignAdminRoutes.get('/campaigns', async (req: Request, res: Response) => {
+  const [items, logos] = await Promise.all([prisma.campaign.findMany({ where: req.query.include === 'removed' ? {} : { removedAt: null }, orderBy: { createdAt: 'desc' } }), logoMap()]);
   res.json({ success: true, data: { items: items.map((c) => adminCampaign(c, logos.get(c.id))) } });
 });
 
@@ -236,12 +240,22 @@ campaignAdminRoutes.post('/campaigns/:id/reports-open', validateBody(z.object({ 
   res.json({ success: true, message: req.body.open ? 'Members can still send reports for this campaign.' : 'Reports for this campaign close when it expires.' });
 });
 
+/** Hide a campaign from every list. Its reports stay (with their saved payout) and can still be approved or rejected. */
+const removeCampaign = (id: string) =>
+  prisma.campaign.updateMany({ where: { id, removedAt: null }, data: { removedAt: new Date(), isActive: false, reportsOpen: false, expiredAt: new Date() } });
+
+campaignAdminRoutes.post('/campaigns/:id/remove', async (req: Request, res: Response) => {
+  const done = await removeCampaign(String(req.params.id));
+  if (done.count !== 1) throw new AppError('Campaign not found', 404);
+  res.json({ success: true, message: 'Campaign removed from the list. Its reports are kept and are still paid as saved.' });
+});
+
 campaignAdminRoutes.delete('/campaigns/:id', async (req: Request, res: Response) => {
   const id = String(req.params.id);
   if ((await prisma.campaignReport.count({ where: { campaignId: id } })) > 0) {
-    // reports exist: keep the history, just stop showing it
-    await prisma.campaign.updateMany({ where: { id }, data: { isActive: false } });
-    res.json({ success: true, message: 'Campaign has reports, so it was switched off instead of deleted.' });
+    // reports exist: remove it from the lists but keep them, each with the payout saved when it was sent
+    await removeCampaign(id);
+    res.json({ success: true, message: 'Campaign deleted. Its reports are kept and are still paid as saved.' });
     return;
   }
   await prisma.campaign.deleteMany({ where: { id } });
@@ -280,7 +294,7 @@ campaignAdminRoutes.get('/reports', async (req: Request, res: Response) => {
     orderBy: { createdAt: 'desc' },
     take: 500,
     select: {
-      id: true, holderName: true, mobile: true, status: true, note: true, createdAt: true, processedAt: true, fileName: true, fileMime: true,
+      id: true, holderName: true, mobile: true, status: true, note: true, createdAt: true, processedAt: true, fileName: true, fileMime: true, reward: true,
       campaign: { select: { id: true, title: true, reward: true, isTrade: true } },
       user: { select: { id: true, name: true, email: true, referralCode: true } }
     }
@@ -301,17 +315,21 @@ campaignAdminRoutes.post('/reports/:id/approve', async (req: Request, res: Respo
     const claimed = await tx.campaignReport.updateMany({ where: { id, status: { in: ['PENDING', 'READY_TO_TRADE'] } }, data: { status: 'APPROVED', processedAt: new Date(), processedBy: req.user!.id } });
     if (claimed.count !== 1) throw new AppError('Report already processed', 409);
 
-    if (r.campaign.reward.gt(0)) {
-      if (r.campaign.isDemat) {
+    // pay what the report was sent with (saved at submission); older reports use the campaign as it is now
+    const reward = r.reward ?? r.campaign.reward;
+    const isDemat = r.isDemat ?? r.campaign.isDemat;
+    const paysPassive = r.paysPassive ?? r.campaign.paysPassive;
+    if (reward.gt(0)) {
+      if (isDemat) {
         // a Demat account opening: the member gets the Demat direct income and 5 sponsor levels earn their passive share
         const referrer = await tx.user.findUniqueOrThrow({ where: { id: r.userId }, select: { sponsorId: true } });
         await tx.dematReferral.create({
-          data: { referrerId: r.userId, clientName: r.holderName, directAmount: r.campaign.reward, note: `Campaign: ${r.campaign.title}`, createdBy: req.user!.id }
+          data: { referrerId: r.userId, clientName: r.holderName, directAmount: reward, note: `Campaign: ${r.campaign.title}`, createdBy: req.user!.id }
         });
         await distributeDematReferral(tx, {
           referrerId: r.userId,
-          sponsorId: r.campaign.paysPassive ? referrer.sponsorId : null,
-          directPaise: Math.round(Number(r.campaign.reward) * 100),
+          sponsorId: paysPassive ? referrer.sponsorId : null,
+          directPaise: Math.round(Number(reward) * 100),
           note: `Demat: ${r.holderName}`
         });
       } else {
@@ -319,8 +337,8 @@ campaignAdminRoutes.post('/reports/:id/approve', async (req: Request, res: Respo
         const reporter = await tx.user.findUniqueOrThrow({ where: { id: r.userId }, select: { sponsorId: true } });
         await distributeDematReferral(tx, {
           referrerId: r.userId,
-          sponsorId: r.campaign.paysPassive ? reporter.sponsorId : null,
-          directPaise: Math.round(Number(r.campaign.reward) * 100),
+          sponsorId: paysPassive ? reporter.sponsorId : null,
+          directPaise: Math.round(Number(reward) * 100),
           directType: 'CAMPAIGN_REWARD',
           note: `Campaign: ${r.campaign.title}`
         });
